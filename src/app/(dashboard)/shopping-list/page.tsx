@@ -27,6 +27,8 @@ import {
   CheckSquare2
 } from 'lucide-react'
 import { useCustomDialogs } from '@/hooks/useCustomDialogs'
+import { DateInput } from '@/components/ui/DateInput'
+import { formatDate } from '@/utils/dates'
 
 interface UnifiedIngredient {
   id: string
@@ -161,9 +163,7 @@ export default function ShoppingListPage() {
       setItems(result.items)
       
       // Auto populate list name for save proposal
-      const startFormatted = new Date(startDate).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' })
-      const endFormatted = new Date(endDate).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' })
-      setNewListName(`רשימת קניות מ-${startFormatted} עד ${endFormatted}`)
+      setNewListName(`רשימת קניות מ-${formatDate(startDate)} עד ${formatDate(endDate)}`)
     } else {
       showAlert(result.error || 'שגיאה בחישוב הכמויות', 'שגיאה', 'error')
     }
@@ -309,20 +309,18 @@ export default function ShoppingListPage() {
               <div className="bg-zinc-950 border border-zinc-900 p-5 rounded-2xl flex flex-col sm:flex-row items-end gap-4">
                 <div className="w-full">
                   <label className="block text-xxs font-extrabold uppercase tracking-wider text-zinc-500 mb-2">מתאריך איסוף/אירוע</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-xs outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all font-mono animate-in fade-in"
+                    className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-xs transition-all font-mono animate-in fade-in"
                   />
                 </div>
                 <div className="w-full">
                   <label className="block text-xxs font-extrabold uppercase tracking-wider text-zinc-500 mb-2">עד תאריך איסוף/אירוע</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-xs outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all font-mono animate-in fade-in"
+                    className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-xs transition-all font-mono animate-in fade-in"
                   />
                 </div>
                 <button
@@ -399,7 +397,7 @@ export default function ShoppingListPage() {
                               />
                               <div className="text-right">
                                 <p className="font-bold text-zinc-200">{o.clientName}</p>
-                                <p className="text-[10px] text-zinc-500 mt-0.5">{new Date(o.eventDate).toLocaleDateString('he-IL')}</p>
+                                <p className="text-[10px] text-zinc-500 mt-0.5">{formatDate(o.eventDate)}</p>
                               </div>
                             </div>
                             <div className="text-left font-mono font-bold text-amber-500">
@@ -449,7 +447,7 @@ export default function ShoppingListPage() {
                               />
                               <div className="text-right">
                                 <p className="font-bold text-zinc-200">{o.userFullName || 'לקוח מזדמן'}</p>
-                                <p className="text-[10px] text-zinc-550 mt-0.5">{o.eventName} • {new Date(o.pickupDate).toLocaleDateString('he-IL')}</p>
+                                <p className="text-[10px] text-zinc-550 mt-0.5">{o.eventName} • {formatDate(o.pickupDate)}</p>
                               </div>
                             </div>
                             <div className="text-left font-mono font-bold text-zinc-400">
@@ -626,7 +624,7 @@ export default function ShoppingListPage() {
                             <span className="font-extrabold text-sm sm:text-base text-white">{list.name}</span>
                             <span className="text-[10px] text-zinc-550 font-bold bg-zinc-900 border border-zinc-800/40 px-2.5 py-0.5 rounded-full flex items-center gap-1 text-zinc-400">
                               <Clock className="h-3 w-3" />
-                              {new Date(list.created_at).toLocaleDateString('he-IL')}
+                              {formatDate(list.created_at)}
                             </span>
                           </div>
                           

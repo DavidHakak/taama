@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { useCart } from '@/components/cart-context'
 import { Plus, Minus, AlertCircle, Info, ShoppingBag } from 'lucide-react'
+import { formatDate, formatDateWithWeekday } from '@/utils/dates'
 
 interface Variant {
   id: string
@@ -154,7 +155,7 @@ export default function StorefrontClient({
                       : 'bg-zinc-900/80 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:text-white'
                       }`}
                   >
-                    {ev.name} ({new Date(ev.pickup_date).toLocaleDateString('he-IL', { month: 'numeric', day: 'numeric' })})
+                    {ev.name} ({formatDate(ev.pickup_date)})
                   </button>
                 ))}
               </div>
@@ -170,11 +171,7 @@ export default function StorefrontClient({
           <p className="text-zinc-400 text-xs sm:text-sm pt-0.5 font-medium">
             איסוף בתאריך:{' '}
             <strong className="text-zinc-300 font-bold">
-              {new Date(selectedEvent.pickup_date).toLocaleDateString('he-IL', {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-              })}
+              {formatDateWithWeekday(selectedEvent.pickup_date)}
             </strong>
           </p>
         </div>

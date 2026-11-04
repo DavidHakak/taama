@@ -16,7 +16,6 @@ import {
 } from '@/utils/costing'
 import {
   ClipboardList,
-  Calendar,
   User,
   Plus,
   Trash2,
@@ -46,6 +45,8 @@ import {
 import Link from 'next/link'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { AnchoredDropdown } from '@/components/ui/AnchoredDropdown'
+import { DateInput } from '@/components/ui/DateInput'
+import { formatDate } from '@/utils/dates'
 import { DEFAULT_DISH_CATEGORIES, DEFAULT_INGREDIENT_CATEGORIES, collectCategories, inCategory, isOnMenu, normalizeCategory } from '@/utils/categories'
 import CustomerFormModal, { CUSTOMER_COLUMNS, CUSTOMER_TYPE_LABELS, type Customer } from '@/components/customers/CustomerFormModal'
 import { CompositeBreakdown, PrepLineRow } from '@/components/OrderPrepParts'
@@ -392,10 +393,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
 
   /* ------------------------- מעקב תשלום לאירוע שהושלם ------------------------ */
 
-  const formatHebrewDate = (iso: string) =>
-    iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('he-IL') : ''
-
-  const paymentTaskTitle = `תשלום ${clientName.trim()} ${formatHebrewDate(eventDate)}`.trim()
+  const paymentTaskTitle = `תשלום ${clientName.trim()} ${formatDate(eventDate)}`.trim()
 
   // פירוט ההודעה של משימת התשלום: קייטרינג, משלוח והסכום המשוקלל.
   const paymentTaskDetails = [
@@ -1012,7 +1010,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
       )
       .join('')
 
-    const dateLabel = eventDate ? new Date(eventDate).toLocaleDateString('he-IL') : ''
+    const dateLabel = formatDate(eventDate)
     const html = `<!doctype html>
 <html lang="he" dir="rtl">
 <head>
@@ -1350,15 +1348,13 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                 <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2 font-sans">
                   תאריך אירוע
                 </label>
-                <div className="relative font-sans">
-                  <Calendar className="absolute right-3 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-zinc-400 pointer-events-none" />
-                  <input
-                    type="date"
+                <div className="font-sans">
+                  <DateInput
                     required
                     disabled={isLocked}
                     value={eventDate}
                     onChange={(e) => setEventDate(e.target.value)}
-                    className="w-full pr-10 pl-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none appearance-none text-right font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-sm transition-all font-semibold"
                   />
                 </div>
               </div>
@@ -1415,7 +1411,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                 <div className="mt-3 p-3 bg-emerald-500/5 border border-emerald-500/20 rounded-xl flex items-center gap-2.5">
                   <Wallet className="h-4 w-4 text-emerald-400 shrink-0" />
                   <p className="text-[11px] font-bold text-emerald-400 leading-snug">
-                    משימת מעקב תשלום תיפתח בשמירת האירוע — עד {formatHebrewDate(pendingPaymentDue)}
+                    משימת מעקב תשלום תיפתח בשמירת האירוע — עד {formatDate(pendingPaymentDue)}
                   </p>
                   <button
                     type="button"
@@ -2252,15 +2248,14 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-zinc-500 mb-2">
                   עד מתי לשלם?
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   required
                   value={paymentDateInput}
                   onChange={(e) => {
                     setPaymentDateInput(e.target.value)
                     setPaymentDateError(null)
                   }}
-                  className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none font-semibold"
+                  className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-sm transition-all font-semibold"
                 />
               </div>
 

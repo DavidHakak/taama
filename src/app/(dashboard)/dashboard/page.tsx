@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { aggregateOrderIngredients, countSplitCourses, DISH_COMPONENTS_SELECT, dishServedPortions } from '@/utils/costing'
+import { formatDate } from '@/utils/dates'
 import {
   TrendingUp,
   Beef,
@@ -575,11 +576,7 @@ export default function DashboardPage() {
                       <div className="flex items-center gap-3 mt-1.5 text-xs text-zinc-400 justify-start">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3.5 w-3.5 text-zinc-400" />
-                          {new Date(order.event_date).toLocaleDateString('he-IL', {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric',
-                          })}
+                          {formatDate(order.event_date)}
                         </span>
                         <span>•</span>
                         <span>{order.portions} מנות </span>

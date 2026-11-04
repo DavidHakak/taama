@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { Gift, X, Loader2 } from 'lucide-react'
 import { CustomSelect } from '@/components/ui/CustomSelect'
+import { DateInput } from '@/components/ui/DateInput'
 import { createShopCoupon, updateShopCoupon } from '@/app/(dashboard)/shop-admin/actions'
 import { useRouter } from 'next/navigation'
 import { Coupon } from './types'
@@ -219,11 +220,10 @@ export default function CouponModal({
             <label className="block text-xxs font-extrabold uppercase tracking-wider text-zinc-550 text-zinc-500 mb-2">
               תאריך תפוגה
             </label>
-            <input
-              type="date"
+            <DateInput
               value={cpExpirationDate}
               onChange={(e) => setCpExpirationDate(e.target.value)}
-              className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-xs focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none font-mono"
+              className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-xs transition-all font-mono"
             />
           </div>
 

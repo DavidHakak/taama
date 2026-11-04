@@ -5,6 +5,7 @@ import { Calendar, Copy, X, Loader2 } from 'lucide-react'
 import { createShopEvent, duplicateShopEvent } from '@/app/(dashboard)/shop-admin/actions'
 import { useRouter } from 'next/navigation'
 import { Event } from './types'
+import { DateInput } from '@/components/ui/DateInput'
 
 interface EventModalProps {
   isOpen: boolean
@@ -117,12 +118,11 @@ export function EventModal({ isOpen, onClose, setGlobalLoading }: EventModalProp
             <label className="block text-xxs font-extrabold uppercase tracking-wider text-zinc-500 mb-2">
               תאריך איסוף/חלוקה (יום שישי או ערב חג)
             </label>
-            <input
-              type="date"
+            <DateInput
               required
               value={eventDateInput}
               onChange={(e) => setEventDateInput(e.target.value)}
-              className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-xs focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none font-mono"
+              className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-xs transition-all font-mono"
             />
           </div>
 
@@ -278,12 +278,11 @@ export function DuplicateEventModal({ isOpen, onClose, sourceEvent, setGlobalLoa
             <label className="block text-xxs font-extrabold uppercase tracking-wider text-zinc-555 text-zinc-500 mb-2">
               תאריך איסוף חדש
             </label>
-            <input
-              type="date"
+            <DateInput
               required
               value={dupDate}
               onChange={(e) => setDupDate(e.target.value)}
-              className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-xs focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none font-mono"
+              className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-xs transition-all font-mono"
             />
           </div>
 

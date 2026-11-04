@@ -6,6 +6,7 @@ import { createClient } from '@/utils/supabase/server'
 import { eq, and, or, isNull, gte, sql, inArray } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { getSubscriptionsForTopic, sendToSubscriptions } from '@/utils/push'
+import { formatDateTime } from '@/utils/dates'
 
 interface OrderPayloadItem {
   productId: string
@@ -130,7 +131,7 @@ export async function placeOrder(
     if (now > deadlineTime) {
       return {
         success: false,
-        error: `ביצוע ההזמנה נכשל: המערכת נסגרה לקבלת הזמנות חדשות עבור "${event.name}". מועד סגירת ההזמנות חלף ב-${deadlineTime.toLocaleString('he-IL')}.`
+        error: `ביצוע ההזמנה נכשל: המערכת נסגרה לקבלת הזמנות חדשות עבור "${event.name}". מועד סגירת ההזמנות חלף ב-${formatDateTime(deadlineTime)}.`
       }
     }
 

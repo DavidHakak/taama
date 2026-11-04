@@ -8,6 +8,7 @@ import { User, ClipboardList, Calendar, Loader2, ArrowLeft, RotateCcw, AlertTria
 import { NotificationsDrawer } from '@/components/NotificationsDrawer'
 import { usePushNotifications } from '@/hooks/usePushNotifications'
 import { useCustomDialogs } from '@/hooks/useCustomDialogs'
+import { formatDate } from '@/utils/dates'
 
 interface OrderItem {
   id: string
@@ -355,14 +356,10 @@ function AccountContent() {
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-zinc-500" />
                         הוזמן ב-
-                        {new Date(order.createdAt).toLocaleDateString('he-IL', {
-                          month: 'numeric',
-                          day: 'numeric',
-                          year: 'numeric',
-                        })}
+                        {formatDate(order.createdAt)}
                       </span>
                       <span>•</span>
-                      <span>תאריך איסוף: {order.pickupDate}</span>
+                      <span>תאריך איסוף: {formatDate(order.pickupDate)}</span>
                     </div>
                   </div>
 

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { Order, Event, Product, Promotion, Coupon } from './types'
 import EditOrderModal from './EditOrderModal'
 import { useAdminPage } from './AdminPageClient'
+import { formatDate } from '@/utils/dates'
 
 interface OrdersTabProps {
   orders: Order[]
@@ -109,7 +110,7 @@ export default function OrdersTab({
                       </span>
                     )}
                   </h3>
-                  <p className="text-xxs text-zinc-550 mt-0.5">תאריך איסוף: {event.pickup_date}</p>
+                  <p className="text-xxs text-zinc-550 mt-0.5">תאריך איסוף: {formatDate(event.pickup_date)}</p>
                 </div>
               </div>
 
@@ -169,7 +170,7 @@ export default function OrdersTab({
                               <div className="text-xxs text-zinc-550 mt-0.5">{o.userEmail} • {o.userPhone || '-'}</div>
                             </td>
                             <td className="py-4 px-6 font-mono">
-                              {new Date(o.createdAt).toLocaleDateString('he-IL')}
+                              {formatDate(o.createdAt)}
                             </td>
                             <td className="py-4 px-6 font-mono text-xs">
                               {hasDiscount ? (

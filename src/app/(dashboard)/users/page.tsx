@@ -15,6 +15,7 @@ import {
   Calendar,
 } from 'lucide-react'
 import { useCustomDialogs } from '@/hooks/useCustomDialogs'
+import { formatDate } from '@/utils/dates'
 
 interface UserProfile {
   id: string
@@ -202,11 +203,7 @@ export default function UsersPage() {
                       <td className="py-5 px-6 text-zinc-400">
                         <span className="flex items-center gap-1.5 justify-start text-xs font-semibold">
                           <Calendar className="h-4 w-4 text-zinc-500" />
-                          {new Date(profile.created_at).toLocaleDateString('he-IL', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
+                          {formatDate(profile.created_at)}
                         </span>
                       </td>
 

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { aggregateOrderIngredients, DISH_COMPONENTS_SELECT, orderPrepLines, prepLineNote } from '@/utils/costing'
 import { DEFAULT_DISH_CATEGORIES, DEFAULT_INGREDIENT_CATEGORIES, collectCategories, inCategory } from '@/utils/categories'
+import { formatDate, formatDateWithWeekday } from '@/utils/dates'
 import {
   Printer,
   ChevronRight,
@@ -232,7 +233,7 @@ export default function PrintOrderPage({ params }: PageProps) {
           <div className="text-right space-y-1">
             <h2 className="text-xs font-black uppercase tracking-wider text-zinc-500 print:text-zinc-600">דף עלויות אירוע</h2>
             <p className="text-xs text-zinc-400 print:text-zinc-700">מזהה אירוע: {order.id.substring(0, 8)}</p>
-            <p className="text-xs text-zinc-400 print:text-zinc-700">תאריך הפקה: {new Date().toLocaleDateString('he-IL')}</p>
+            <p className="text-xs text-zinc-400 print:text-zinc-700">תאריך הפקה: {formatDate(new Date())}</p>
           </div>
         </div>
 
@@ -252,12 +253,7 @@ export default function PrintOrderPage({ params }: PageProps) {
               <div className="flex items-center gap-1.5 text-zinc-300 print:text-black">
                 <Calendar className="h-4.5 w-4.5 text-zinc-500 print:text-black" />
                 <span>
-                  {new Date(order.event_date).toLocaleDateString('he-IL', {
-                    weekday: 'long',
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                  })}
+                  {formatDateWithWeekday(order.event_date)}
                 </span>
               </div>
               <span className="inline-block px-2.5 py-1 bg-zinc-900 border border-zinc-800 rounded-full text-xxs font-extrabold uppercase text-zinc-300 print:border-black print:text-black">

@@ -18,6 +18,7 @@ import {
   isOnMenu,
 } from '@/utils/categories'
 import { DISH_COMPONENT_NAMES_SELECT } from '@/utils/costing'
+import { formatDate, formatDateWithWeekday } from '@/utils/dates'
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -104,12 +105,8 @@ export default function ClientSummaryPage({ params }: PageProps) {
         const orderData = data as unknown as Order
         setOrder(orderData)
         if (orderData) {
-          const dateObj = new Date(orderData.event_date)
-          const formattedDate = dateObj.toLocaleDateString('he-IL', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit'
-          }).replace(/\//g, '-')
+          // The title becomes the PDF's file name, which can't hold a slash
+          const formattedDate = formatDate(orderData.event_date).replace(/\//g, '-')
           document.title = `הצעת מחיר ${orderData.client_name} ${formattedDate}`
         }
       } catch (err: unknown) {
@@ -246,7 +243,7 @@ export default function ClientSummaryPage({ params }: PageProps) {
           <div className="mt-4 flex items-center justify-center gap-4 text-xs font-semibold text-black/60 font-sans">
             <span>מזהה הצעה: #{order.id.substring(0, 6)}</span>
             <span>•</span>
-            <span>תאריך הפקה: {new Date().toLocaleDateString('he-IL')}</span>
+            <span>תאריך הפקה: {formatDate(new Date())}</span>
           </div>
         </div>
 
@@ -259,12 +256,7 @@ export default function ClientSummaryPage({ params }: PageProps) {
           <div>
             <span className="block text-[10px] font-bold text-[#D7B25D]/60 uppercase tracking-widest">תאריך האירוע</span>
             <span className="text-lg font-black">
-              {new Date(order.event_date).toLocaleDateString('he-IL', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-              })}
+              {formatDateWithWeekday(order.event_date)}
             </span>
           </div>
           <div>

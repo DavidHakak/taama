@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { Event } from './types'
 import { EventModal, DuplicateEventModal } from './EventModals'
 import { useAdminPage } from './AdminPageClient'
+import { formatDate, formatDateTime } from '@/utils/dates'
 
 interface EventsTabProps {
   events: Event[]
@@ -79,7 +80,7 @@ export default function EventsTab({
   const handleAnnounce = (e: Event) => {
     const already = !!e.announced_at
     const message = already
-      ? `כבר נשלחה התראה על "${e.name}" בתאריך ${new Date(e.announced_at as string).toLocaleString('he-IL')}. לשלוח שוב לכל הלקוחות?`
+      ? `כבר נשלחה התראה על "${e.name}" בתאריך ${formatDateTime(e.announced_at as string)}. לשלוח שוב לכל הלקוחות?`
       : `לשלוח התראה לכל הלקוחות שהפעילו התראות: "נפתחה ההזמנה ל${e.name}"?`
 
     showConfirm(message, async () => {
@@ -130,7 +131,7 @@ export default function EventsTab({
     !e.is_active
       ? 'יש לפתוח את המכירה לפני שליחת התראה'
       : e.announced_at
-        ? `התראה כבר נשלחה (${new Date(e.announced_at as string).toLocaleDateString('he-IL')}) — לחצו לשליחה חוזרת`
+        ? `התראה כבר נשלחה (${formatDate(e.announced_at as string)}) — לחצו לשליחה חוזרת`
         : 'שלח התראה ללקוחות על פתיחת ההזמנה'
 
   return (
@@ -158,7 +159,7 @@ export default function EventsTab({
                 >
                   <div>
                     <p className="text-xs font-bold text-zinc-200 leading-snug">{rec.name}</p>
-                    <p className="text-[10px] text-zinc-500 mt-0.5">איסוף מוצע: {new Date(rec.date).toLocaleDateString('he-IL')}</p>
+                    <p className="text-[10px] text-zinc-500 mt-0.5">איסוף מוצע: {formatDate(rec.date)}</p>
                   </div>
                   <button
                     onClick={async () => {
@@ -250,7 +251,7 @@ export default function EventsTab({
                     </div>
                   </td>
                   <td className="py-4 px-6 font-mono font-medium">
-                    {new Date(e.pickup_date).toLocaleDateString('he-IL')}
+                    {formatDate(e.pickup_date)}
                   </td>
                   <td className="py-4 px-6">
                     <span className={`inline-block px-2.5 py-0.5 rounded-full text-xxs font-bold ${e.is_active ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-zinc-900 text-zinc-500 border border-zinc-800'
@@ -320,7 +321,7 @@ export default function EventsTab({
                     )}
                   </div>
                   <p className="text-[11px] text-zinc-500 font-mono font-medium mt-1">
-                    איסוף: {new Date(e.pickup_date).toLocaleDateString('he-IL')}
+                    איסוף: {formatDate(e.pickup_date)}
                   </p>
                 </div>
                 <span className={`shrink-0 inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${e.is_active ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-zinc-900 text-zinc-500 border border-zinc-800'

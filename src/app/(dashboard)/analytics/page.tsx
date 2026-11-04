@@ -15,6 +15,7 @@ import {
 } from '@/db/schema'
 import { eq, and, or, inArray, sql } from 'drizzle-orm'
 import { aggregateOrderIngredients, MAX_COMPONENT_DEPTH } from '@/utils/costing'
+import { formatDate } from '@/utils/dates'
 import {
   TrendingUp,
   ShoppingBag,
@@ -874,7 +875,7 @@ export default async function AnalyticsPage() {
                       <tr key={o.id} className="hover:bg-zinc-900/20 transition-colors">
                         <td className="py-3 px-4 font-bold text-zinc-200">{o.clientName}</td>
                         <td className="py-3 px-4 text-zinc-455 text-zinc-400">
-                          {new Date(o.eventDate).toLocaleDateString('he-IL', { month: 'short', day: 'numeric' })}
+                          {formatDate(o.eventDate)}
                         </td>
                         <td className="py-3 px-4 font-mono text-zinc-400">₪{est.toFixed(0)}</td>
                         <td className="py-3 px-4 font-mono">

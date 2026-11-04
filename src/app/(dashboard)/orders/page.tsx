@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 import { aggregateOrderIngredients, DISH_COMPONENTS_SELECT } from "@/utils/costing";
+import { formatDate } from "@/utils/dates";
 import {
   ClipboardList,
   Plus,
@@ -370,14 +371,7 @@ export default function OrdersPage() {
                       <td className="py-5 px-6">
                         <span className="flex items-center gap-1.5 text-zinc-300 justify-start">
                           <Calendar className="h-4 w-4 text-zinc-500" />
-                          {new Date(order.event_date).toLocaleDateString(
-                            "he-IL",
-                            {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            },
-                          )}
+                          {formatDate(order.event_date)}
                         </span>
                       </td>
                       <td className="py-5 px-6 font-semibold text-zinc-300">

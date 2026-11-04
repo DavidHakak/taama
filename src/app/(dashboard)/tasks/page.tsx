@@ -32,6 +32,8 @@ import { AnchoredDropdown } from '@/components/ui/AnchoredDropdown'
 import { PushToggle } from '@/components/PushToggle'
 import { NotificationPreferences } from '@/components/NotificationPreferences'
 import { useCustomDialogs } from '@/hooks/useCustomDialogs'
+import { DateInput } from '@/components/ui/DateInput'
+import { formatDate } from '@/utils/dates'
 
 /* -------------------------------------------------------------------------- */
 /*                                    Types                                   */
@@ -160,22 +162,6 @@ function daysUntil(iso: string): number {
   return Math.round(ms / 86_400_000)
 }
 
-function formatDateOnly(iso: string): string {
-  return parseDateOnly(iso).toLocaleDateString('he-IL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-}
-
-function formatTimestamp(iso: string): string {
-  return new Date(iso).toLocaleDateString('he-IL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-}
-
 function todayInputValue(): string {
   const n = new Date()
   const p = (v: number) => String(v).padStart(2, '0')
@@ -188,7 +174,7 @@ function deadlineInfo(task: Task): { text: string; className: string } | null {
 
   if (task.status === 'done') {
     return {
-      text: `יעד: ${formatDateOnly(task.due_date)}`,
+      text: `יעד: ${formatDate(task.due_date)}`,
       className: 'text-zinc-500 border-zinc-800 bg-zinc-900',
     }
   }
@@ -1341,13 +1327,12 @@ export default function TasksPage() {
 
             <Field label="תאריך יעד (דד-ליין)">
               <div className="flex items-center gap-2">
-                <input
-                  type="date"
+                <DateInput
                   value={taskDueDate}
                   min={taskMode === 'create' ? todayInputValue() : undefined}
                   onChange={(e) => setTaskDueDate(e.target.value)}
                   disabled={taskSubmitting}
-                  className="flex-1 px-4 py-2.5 bg-zinc-950 border border-zinc-900 rounded-xl text-xs font-semibold outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all disabled:opacity-50"
+                  className="flex-1 px-4 py-2.5 bg-zinc-950 border border-zinc-900 rounded-xl text-xs font-semibold transition-all"
                 />
                 {taskDueDate && (
                   <button
@@ -1438,7 +1423,7 @@ function TaskRow({
           <div className="mt-2.5 flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
               <CalendarPlus className="h-3 w-3" />
-              נפתחה: {formatTimestamp(task.created_at)}
+              נפתחה: {formatDate(task.created_at)}
             </span>
 
             {deadline ? (
@@ -1447,7 +1432,7 @@ function TaskRow({
               >
                 <CalendarClock className="h-3 w-3" />
                 {task.due_date && !done
-                  ? `${formatDateOnly(task.due_date)} · ${deadline.text}`
+                  ? `${formatDate(task.due_date)} · ${deadline.text}`
                   : deadline.text}
               </span>
             ) : (
@@ -1460,7 +1445,7 @@ function TaskRow({
             {done && task.completed_at && (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3f6b3f]">
                 <CheckCircle2 className="h-3 w-3" />
-                הושלמה: {formatTimestamp(task.completed_at)}
+                הושלמה: {formatDate(task.completed_at)}
               </span>
             )}
           </div>

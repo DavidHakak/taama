@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { Coupon } from './types'
 import CouponModal from './CouponModal'
 import { useAdminPage } from './AdminPageClient'
+import { formatDate } from '@/utils/dates'
 
 interface CouponsTabProps {
   coupons: Coupon[]
@@ -79,7 +80,7 @@ export default function CouponsTab({
                   {c.used_count} / {c.max_uses === null ? 'ללא הגבלה' : c.max_uses}
                 </td>
                 <td className="py-4 px-6 text-xxs font-medium font-mono text-zinc-400">
-                  {c.expiration_date ? new Date(c.expiration_date).toLocaleDateString('he-IL') : 'ללא הגבלת זמן'}
+                  {c.expiration_date ? formatDate(c.expiration_date) : 'ללא הגבלת זמן'}
                 </td>
                 <td className="py-4 px-6">
                   <span className={`inline-block px-2.5 py-0.5 rounded-full text-xxs font-bold ${c.is_active ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-zinc-900 text-zinc-500 border border-zinc-800'

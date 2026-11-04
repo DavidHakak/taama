@@ -30,6 +30,7 @@ import CustomerFormModal, {
   type CustomerSegment,
 } from '@/components/customers/CustomerFormModal'
 import { useCustomDialogs } from '@/hooks/useCustomDialogs'
+import { formatDate } from '@/utils/dates'
 
 interface CustomerOrder {
   id: string
@@ -207,9 +208,6 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
   })
 
   const columnCount = showOrders ? 6 : 5
-
-  const formatDate = (iso: string) =>
-    new Date(`${iso}T00:00:00`).toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' })
 
   return (
     <div className="space-y-6" dir="rtl">
