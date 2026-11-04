@@ -3,8 +3,8 @@
 import React, { useEffect, useState, use } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
-import { aggregateOrderIngredients, componentServings, countSplitCourses, DISH_COMPONENTS_SELECT, dishServedPortions } from '@/utils/costing'
-import { DEFAULT_INGREDIENT_CATEGORIES, collectCategories, inCategory } from '@/utils/categories'
+import { aggregateOrderIngredients, DISH_COMPONENTS_SELECT, orderPrepLines, prepLineNote } from '@/utils/costing'
+import { DEFAULT_DISH_CATEGORIES, DEFAULT_INGREDIENT_CATEGORIES, collectCategories, inCategory } from '@/utils/categories'
 import {
   Printer,
   ChevronRight,
@@ -41,27 +41,11 @@ interface DishComponentLine {
 }
 
 interface Dish {
+  id: string
   name: string
   category: string
   dish_ingredients: DishIngredient[]
   dish_components?: DishComponentLine[]
-}
-
-/** The sub-dish rows under a composite, each level indented one step further. */
-function componentRows(components: DishComponentLine[] | undefined, servings: number, level = 1): React.ReactNode[] {
-  return (components || []).flatMap((dc) => {
-    if (!dc.component) return []
-    const count = componentServings(servings, dc.quantity)
-    return [
-      <tr key={`${level}:${dc.component.id}`} className="text-zinc-400 print:text-black">
-        <td className="py-2 pl-6 text-xs" style={{ paddingRight: `${1.5 + level * 1.5}rem` }}>
-          › {dc.component.name}
-        </td>
-        <td className="py-2 px-6 text-left font-mono text-xs">{count} מנות</td>
-      </tr>,
-      ...componentRows(dc.component.dish_components, count, level + 1),
-    ]
-  })
 }
 
 interface OrderDish {
@@ -104,6 +88,7 @@ export default function PrintOrderPage({ params }: PageProps) {
             portions,
             order_dishes (
               dishes (
+                id,
                 name,
                 category,
                 dish_ingredients (
@@ -299,26 +284,37 @@ export default function PrintOrderPage({ params }: PageProps) {
               </thead>
               <tbody className="divide-y divide-zinc-900 text-zinc-300 print:text-black print:divide-black">
                 {(() => {
-                  const splitCounts = countSplitCourses(
-                    (order.order_dishes || []).map((od) => od.dishes?.category)
+                  // מה מכינים בפועל: מנה מורכבת נפתחת לתתי-המנות שלה, כל מנה פעם אחת
+                  const prepLines = orderPrepLines(
+                    (order.order_dishes || []).flatMap((od) => od.dishes ?? []),
+                    order.portions || 0
                   )
 
-                  return order.order_dishes?.map((od, idx) => {
-                    const dishPortions = dishServedPortions(od.dishes?.category, order.portions || 0, splitCounts)
-
-                    return (
-                      <React.Fragment key={idx}>
-                        <tr className="hover:bg-zinc-900/10">
-                          <td className="py-3.5 px-6 font-bold text-zinc-100 print:text-black">{od.dishes?.name}</td>
-                          <td className="py-3.5 px-6 text-left font-mono font-bold text-zinc-300 print:text-black">
-                            {dishPortions} מנות
-                          </td>
-                        </tr>
-                        {/* תתי-המנות של מנה מורכבת, מוזחות מתחת לשורה שלה */}
-                        {componentRows(od.dishes?.dish_components, dishPortions)}
-                      </React.Fragment>
-                    )
-                  })
+                  return collectCategories(prepLines, DEFAULT_DISH_CATEGORIES).map((category) => (
+                    <React.Fragment key={category}>
+                      <tr className="bg-black/30 print:bg-transparent">
+                        <td colSpan={2} className="py-2 px-6 text-xs font-black text-amber-500/80 print:text-black">
+                          {category}
+                        </td>
+                      </tr>
+                      {inCategory(prepLines, category).map((line) => {
+                        const note = prepLineNote(line)
+                        return (
+                          <tr key={line.dishId} className="hover:bg-zinc-900/10">
+                            <td className="py-3.5 px-6 font-bold text-zinc-100 print:text-black">
+                              {line.name}
+                              {note && (
+                                <span className="block text-xs font-normal text-zinc-500 print:text-black mt-0.5">{note}</span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-6 text-left font-mono font-bold text-zinc-300 print:text-black">
+                              {line.servings} מנות
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </React.Fragment>
+                  ))
                 })()}
               </tbody>
             </table>

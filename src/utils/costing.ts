@@ -117,7 +117,7 @@ interface RecipeLine {
 }
 
 /** A dish as the nested select returns it: its own recipe plus its sub-dishes, recursively. */
-interface RecipeDish {
+export interface RecipeDish {
   id?: string
   name: string
   category?: string | null
@@ -143,7 +143,8 @@ export function componentServings(parentServed: number, perGuest: number | strin
   return Math.ceil(Math.round(parentServed * Number(perGuest || 0) * 1000) / 1000)
 }
 
-const ownRecipeCost = (dish: CostedRecipe | null | undefined) =>
+/** Cost of one portion of the dish's own ingredients, without its sub-dishes. */
+export const ownRecipeCost = (dish: CostedRecipe | null | undefined) =>
   dish?.dish_ingredients?.reduce(
     (sum, di) => sum + Number(di.ingredients?.cost_per_unit || 0) * Number(di.quantity || 0),
     0
@@ -170,6 +171,92 @@ export function dishCostForPortions(dish: CostedRecipe | null | undefined, serve
       0
     ) || 0
   return ownRecipeCost(dish) * servedPortions + componentsCost
+}
+
+/** One dish the kitchen has to make for an order, in total servings. */
+export interface PrepLine {
+  dishId: string
+  name: string
+  category: string | null
+  servings: number
+  /** Picked on the order itself; otherwise it's only there as part of a composite. */
+  onOrder: boolean
+  /** The composites it goes into, and how many servings each one takes. */
+  usedIn: { name: string; servings: number }[]
+  /** A composite picked on the order: what its own line covers, the rest has lines of its own. */
+  ownIngredients: string[]
+}
+
+/**
+ * The order as the kitchen sees it: every dish to make, once. A composite opens up
+ * into its sub-dishes, and a dish used in several places (a salad that also goes in
+ * a sandwich) adds up to one line. A composite with no recipe of its own has nothing
+ * to make itself, so only its sub-dishes get lines.
+ */
+export function orderPrepLines(dishes: RecipeDish[], portions: number): PrepLine[] {
+  const lines = new Map<string, PrepLine>()
+
+  const lineFor = (dish: RecipeDish) => {
+    const dishId = dish.id || dish.name
+    let line = lines.get(dishId)
+    if (!line) {
+      line = {
+        dishId,
+        name: dish.name,
+        category: dish.category ?? null,
+        servings: 0,
+        onOrder: false,
+        usedIn: [],
+        ownIngredients: [],
+      }
+      lines.set(dishId, line)
+    }
+    return line
+  }
+
+  const hasOwnWork = (dish: RecipeDish) => !isCompositeDish(dish) || (dish.dish_ingredients?.length ?? 0) > 0
+
+  const addComponents = (parent: RecipeDish, parentServings: number, depth: number) => {
+    if (depth >= MAX_COMPONENT_DEPTH) return
+    parent.dish_components?.forEach((dc) => {
+      const component = dc.component
+      if (!component) return
+      const servings = componentServings(parentServings, dc.quantity)
+      if (hasOwnWork(component)) {
+        const line = lineFor(component)
+        line.servings += servings
+        const use = line.usedIn.find((u) => u.name === parent.name)
+        if (use) use.servings += servings
+        else line.usedIn.push({ name: parent.name, servings })
+      }
+      addComponents(component, servings, depth + 1)
+    })
+  }
+
+  const splitCounts = countSplitCourses(dishes.map((dish) => dish.category))
+
+  dishes.forEach((dish) => {
+    const served = dishServedPortions(dish.category, portions, splitCounts)
+    if (hasOwnWork(dish)) {
+      const line = lineFor(dish)
+      line.servings += served
+      line.onOrder = true
+      if (isCompositeDish(dish)) {
+        line.ownIngredients = (dish.dish_ingredients || []).flatMap((di) => di.ingredients?.name ?? [])
+      }
+    }
+    addComponents(dish, served, 0)
+  })
+
+  return Array.from(lines.values())
+}
+
+/** The small line under a prep line: who it's for, or what a composite's own line covers. */
+export function prepLineNote(line: PrepLine): string {
+  if (line.usedIn.length === 0) return line.ownIngredients.join(' · ')
+  if (!line.onOrder && line.usedIn.length === 1) return `עבור ${line.usedIn[0].name}`
+  const uses = line.usedIn.map((u) => `${u.servings} עבור ${u.name}`).join(' · ')
+  return line.onOrder ? `כולל ${uses}` : uses
 }
 
 export function aggregateOrderIngredients(

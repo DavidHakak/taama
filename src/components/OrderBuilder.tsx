@@ -5,13 +5,13 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import {
   aggregateOrderIngredients,
-  componentServings,
   countSplitCourses,
   DISH_COMPONENTS_SELECT,
   dishCostForPortions,
   dishCostPerPortion,
   dishServedPortions,
   isCompositeDish,
+  orderPrepLines,
   type AggregatedIngredient,
 } from '@/utils/costing'
 import {
@@ -48,6 +48,7 @@ import { CustomSelect } from '@/components/ui/CustomSelect'
 import { AnchoredDropdown } from '@/components/ui/AnchoredDropdown'
 import { DEFAULT_DISH_CATEGORIES, DEFAULT_INGREDIENT_CATEGORIES, collectCategories, inCategory, isOnMenu, normalizeCategory } from '@/utils/categories'
 import CustomerFormModal, { CUSTOMER_COLUMNS, CUSTOMER_TYPE_LABELS, type Customer } from '@/components/customers/CustomerFormModal'
+import { CompositeBreakdown, PrepLineRow } from '@/components/OrderPrepParts'
 
 interface DishIngredientLine {
   quantity: number
@@ -82,31 +83,6 @@ interface Dish {
   dish_components?: DishComponentLine[]
 }
 
-/** Every sub-dish under a composite with the servings to make, nested ones indented. */
-function ComponentServingsList({ components, servings }: { components: DishComponentLine[]; servings: number }) {
-  return (
-    <ul className="space-y-1">
-      {components.map((dc) => {
-        if (!dc.component) return null
-        const componentServingsCount = componentServings(servings, dc.quantity)
-        return (
-          <li key={dc.component.id}>
-            <div className="flex justify-between gap-3 text-xs">
-              <span className="text-zinc-300">{dc.component.name}</span>
-              <span className="font-mono text-zinc-400 shrink-0">{componentServingsCount} מנות</span>
-            </div>
-            {isCompositeDish(dc.component) && (
-              <div className="pr-4 mt-1 border-r border-zinc-800">
-                <ComponentServingsList components={dc.component.dish_components!} servings={componentServingsCount} />
-              </div>
-            )}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
 interface OrderBuilderProps {
   orderId?: string
 }
@@ -115,8 +91,6 @@ interface SelectedDishItem {
   dishId: string
   isPrepared?: boolean
 }
-
-const CATEGORIES = ["סלטים", "ראשונות", "עיקריות", "תוספות", "קינוחים"]
 
 // קטגוריית המשימות שאליה נכנס מעקב התשלום של אירוע שהושלם
 const PAYMENT_TASK_CATEGORY = 'קייטרינג'
@@ -162,6 +136,8 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
 
   // דיש שכרגע נשמר עבורו סטטוס הכנה (לחיווי טעינה)
   const [prepSavingDishId, setPrepSavingDishId] = useState<string | null>(null)
+  // תתי-מנות שכבר הוכנו בהזמנה הזו (מנה שנבחרה בהזמנה עצמה נשמרת ב-selectedDishes)
+  const [preparedComponents, setPreparedComponents] = useState<Set<string>>(new Set())
 
   // מעקב רכש: מזהי חומרי הגלם שכבר נרכשו עבור האירוע (+ חיווי שמירה לשורה)
   const [purchasedIngredients, setPurchasedIngredients] = useState<Set<string>>(new Set())
@@ -323,6 +299,13 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
 
           if (purchaseError) throw purchaseError
 
+          const { data: componentPrepRows, error: componentPrepError } = await supabase
+            .from('order_component_prep')
+            .select('dish_id, is_prepared')
+            .eq('order_id', orderId)
+
+          if (componentPrepError) throw componentPrepError
+
           // האם כבר קיים מעקב תשלום לאירוע הזה? נכשל בשקט כדי שמסד שטרם עבר
           // את מיגרציית order_id לא ישבור את טעינת האירוע כולו.
           const { data: existingPaymentTask, error: paymentTaskError } = await supabase
@@ -336,6 +319,14 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
           } else {
             setPaymentTaskExists(!!existingPaymentTask)
           }
+
+          setPreparedComponents(
+            new Set(
+              (componentPrepRows || [])
+                .filter((r) => r.is_prepared)
+                .map((r) => r.dish_id as string)
+            )
+          )
 
           setPurchasedIngredients(
             new Set(
@@ -629,6 +620,47 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
       setSelectedDishes((prev) =>
         prev.map((sd) => (sd.dishId === dishId ? { ...sd, isPrepared: !next } : sd))
       )
+      console.error('Error updating prep status:', err)
+      setError('שגיאה בעדכון סטטוס ההכנה. נסה שוב.')
+    } finally {
+      setPrepSavingDishId(null)
+    }
+  }
+
+  // סימון/ביטול הכנה של תת-מנה — נשמר מיידית למסד הנתונים
+  const toggleComponentPrepared = async (dishId: string, next: boolean) => {
+    if (!orderId) return // מעקב ההכנה מוצג רק לאירוע קיים
+
+    const setComponentPrepared = (prepared: boolean) =>
+      setPreparedComponents((prev) => {
+        const updated = new Set(prev)
+        if (prepared) updated.add(dishId)
+        else updated.delete(dishId)
+        return updated
+      })
+
+    // עדכון אופטימי מקומי
+    setComponentPrepared(next)
+
+    try {
+      setPrepSavingDishId(dishId)
+      const { error: prepError } = await supabase
+        .from('order_component_prep')
+        .upsert(
+          {
+            order_id: orderId,
+            dish_id: dishId,
+            is_prepared: next,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'order_id,dish_id' }
+        )
+
+      if (prepError) throw prepError
+      router.refresh()
+    } catch (err: unknown) {
+      // שחזור המצב הקודם במקרה של כשל
+      setComponentPrepared(!next)
       console.error('Error updating prep status:', err)
       setError('שגיאה בעדכון סטטוס ההכנה. נסה שוב.')
     } finally {
@@ -1750,16 +1782,9 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                       )}
                     </div>
 
-                    {/* מנה מורכבת: כמה מנות מכל תת-מנה, לפי מספר הסועדים */}
+                    {/* מנה מורכבת: כמה מכינים מכל תת-מנה ובכמה זה עולה */}
                     {dishObj && isCompositeDish(dishObj) && (
-                      <details className="mx-1 px-3.5 py-2 bg-zinc-900/20 border border-zinc-800/40 rounded-lg">
-                        <summary className="cursor-pointer text-xxs font-bold text-zinc-400 hover:text-zinc-200 select-none">
-                          פירוט {dishObj.dish_components!.length} תתי-מנות ל-{rowPortions} סועדים
-                        </summary>
-                        <div className="mt-2">
-                          <ComponentServingsList components={dishObj.dish_components!} servings={rowPortions} />
-                        </div>
-                      </details>
+                      <CompositeBreakdown dish={dishObj} servings={rowPortions} />
                     )}
                     </div>
                   )
@@ -2021,17 +2046,22 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
               .map((sd) => ({ ...sd, dish: dishesList.find((d) => d.id === sd.dishId) }))
               .filter((x) => x.dish) as (SelectedDishItem & { dish: Dish })[]
 
-            const prepSplitCounts = countSplitCourses(prepDishes.map((x) => x.dish.category))
+            // מנה מורכבת נפתחת לתתי-המנות שלה: כל מנה פעם אחת, עם הכמות הכוללת להזמנה
+            const prepLines = orderPrepLines(prepDishes.map((x) => x.dish), portions || 0).map((line) => ({
+              ...line,
+              isPrepared: line.onOrder
+                ? !!prepDishes.find((x) => x.dishId === line.dishId)?.isPrepared
+                : preparedComponents.has(line.dishId),
+            }))
 
-            const totalPrep = prepDishes.length
-            const donePrep = prepDishes.filter((x) => x.isPrepared).length
+            const totalPrep = prepLines.length
+            const donePrep = prepLines.filter((line) => line.isPrepared).length
             const pct = totalPrep > 0 ? Math.round((donePrep / totalPrep) * 100) : 0
 
-            const grouped = CATEGORIES
-              .map((cat) => ({ cat, items: prepDishes.filter((x) => x.dish.category === cat) }))
-              .filter((g) => g.items.length > 0)
-            const otherItems = prepDishes.filter((x) => !CATEGORIES.includes(x.dish.category))
-            if (otherItems.length > 0) grouped.push({ cat: 'אחר', items: otherItems })
+            const grouped = collectCategories(prepLines, DEFAULT_DISH_CATEGORIES).map((cat) => ({
+              cat,
+              items: inCategory(prepLines, cat),
+            }))
 
             return (
               <div className="bg-zinc-950 border border-amber-500/20 rounded-2xl shadow-xl overflow-hidden">
@@ -2076,7 +2106,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                         {/* Grouped by category */}
                         <div className="space-y-4">
                           {grouped.map((g) => {
-                            const catDone = g.items.filter((x) => x.isPrepared).length
+                            const catDone = g.items.filter((line) => line.isPrepared).length
                             return (
                               <div key={g.cat} className="space-y-2">
                                 <div className="flex items-center justify-between">
@@ -2084,53 +2114,20 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                                   <span className="text-[10px] font-mono text-zinc-500">{catDone}/{g.items.length}</span>
                                 </div>
                                 <div className="space-y-1.5">
-                                  {g.items.map((x) => {
-                                    const isSavingThis = prepSavingDishId === x.dishId
-                                    return (
-                                      <button
-                                        key={x.dishId}
-                                        type="button"
-                                        disabled={saving || prepSavingDishId !== null}
-                                        onClick={() => togglePrepared(x.dishId, !x.isPrepared)}
-                                        className={`w-full flex items-center gap-3 p-3 rounded-xl border text-right transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-                                          x.isPrepared
-                                            ? 'bg-emerald-500/5 border-emerald-500/20 hover:bg-emerald-500/10'
-                                            : 'bg-zinc-900/30 border-zinc-800/50 hover:bg-zinc-900/50'
-                                        }`}
-                                      >
-                                        <span
-                                          className={`h-5 w-5 shrink-0 rounded-md border flex items-center justify-center transition-all ${
-                                            x.isPrepared ? 'bg-emerald-500 border-emerald-500' : 'bg-black border-zinc-700'
-                                          }`}
-                                        >
-                                          {isSavingThis ? (
-                                            <Loader2 className="h-3 w-3 animate-spin text-white" />
-                                          ) : (
-                                            x.isPrepared && <Check className="h-3.5 w-3.5 text-white" />
-                                          )}
-                                        </span>
-                                        <span className="flex-1 min-w-0">
-                                          <span className={`block text-sm font-bold ${x.isPrepared ? 'text-emerald-300 line-through decoration-emerald-500/40' : 'text-zinc-200'}`}>
-                                            {x.dish.name}
-                                          </span>
-                                          {isCompositeDish(x.dish) && (() => {
-                                            const served = dishServedPortions(x.dish.category, portions || 0, prepSplitCounts)
-                                            return (
-                                              <span className="block text-[11px] text-zinc-500 mt-0.5 leading-relaxed">
-                                                {x.dish.dish_components!
-                                                  .filter((dc) => dc.component)
-                                                  .map((dc) => `${dc.component!.name} ${componentServings(served, dc.quantity)}`)
-                                                  .join(' · ')}
-                                              </span>
-                                            )
-                                          })()}
-                                        </span>
-                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${x.isPrepared ? 'text-emerald-400 bg-emerald-500/10' : 'text-zinc-500 bg-zinc-900'}`}>
-                                          {x.isPrepared ? 'הוכן' : 'נשאר'}
-                                        </span>
-                                      </button>
-                                    )
-                                  })}
+                                  {g.items.map((line) => (
+                                    <PrepLineRow
+                                      key={line.dishId}
+                                      line={line}
+                                      isPrepared={line.isPrepared}
+                                      isSaving={prepSavingDishId === line.dishId}
+                                      disabled={saving || prepSavingDishId !== null}
+                                      onToggle={() =>
+                                        line.onOrder
+                                          ? togglePrepared(line.dishId, !line.isPrepared)
+                                          : toggleComponentPrepared(line.dishId, !line.isPrepared)
+                                      }
+                                    />
+                                  ))}
                                 </div>
                               </div>
                             )
