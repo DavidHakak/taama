@@ -105,6 +105,18 @@ export const orderPurchases = pgTable('order_purchases', {
   updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
+// מעקב הכנה של תת-מנה בתוך הזמנה. מנה שנבחרה בהזמנה עצמה נשמרת ב-order_dishes.is_prepared.
+export const orderComponentPrep = pgTable('order_component_prep', {
+  order_id: uuid('order_id')
+    .references(() => orders.id, { onDelete: 'cascade' })
+    .notNull(),
+  dish_id: uuid('dish_id')
+    .references(() => dishes.id, { onDelete: 'cascade' })
+    .notNull(),
+  is_prepared: boolean('is_prepared').notNull().default(false),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
 export const profiles = pgTable('profiles', {
   id: uuid('id').primaryKey(), // references auth.users.id
   email: text('email').notNull(),
