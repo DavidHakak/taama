@@ -836,7 +836,8 @@ export default function DishesPage() {
                   <button
                     type="button"
                     onClick={addLineItem}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-amber-500 hover:text-amber-400 transition-all cursor-pointer animate-pulse"
+                    disabled={formSubmitting}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-amber-500 hover:text-amber-400 transition-all cursor-pointer animate-pulse disabled:animate-none disabled:opacity-50"
                   >
                     <PlusCircle className="h-4 w-4" />
                     הוסף שורת רכיב
@@ -988,6 +989,19 @@ export default function DishesPage() {
                       </div>
                     )
                   })}
+                </div>
+
+                {/* Bottom add button, so long lists don't need scrolling back up */}
+                <div className="flex justify-end mt-4">
+                  <button
+                    type="button"
+                    onClick={addLineItem}
+                    disabled={formSubmitting}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-amber-500 hover:text-amber-400 transition-all cursor-pointer animate-pulse disabled:animate-none disabled:opacity-50"
+                  >
+                    <PlusCircle className="h-4 w-4" />
+                    הוסף שורת רכיב
+                  </button>
                 </div>
               </div>
 
