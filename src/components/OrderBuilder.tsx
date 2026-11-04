@@ -145,7 +145,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
   const [purchaseSavingId, setPurchaseSavingId] = useState<string | null>(null)
 
   // Quote States
-  const [quoteBasePrice, setQuoteBasePrice] = useState<number>(85)
+  const [quoteBasePrice, setQuoteBasePrice] = useState<number>(75)
   const [quoteStartersExtra, setQuoteStartersExtra] = useState<number>(0)
   const [quotePortionDiscount, setQuotePortionDiscount] = useState<number>(0)
   const [quoteGlobalDiscount, setQuoteGlobalDiscount] = useState<number>(0)
@@ -280,7 +280,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
           setInitialStatus(orderData.status)
           setPortions(orderData.portions || 10)
 
-          setQuoteBasePrice(Number(orderData.quote_base_price || 85))
+          setQuoteBasePrice(Number(orderData.quote_base_price || 75))
           setQuoteStartersExtra(Number(orderData.quote_starters_extra || 0))
           setQuotePortionDiscount(Number(orderData.quote_portion_discount || 0))
           setQuoteGlobalDiscount(Number(orderData.quote_global_discount || 0))
@@ -1462,7 +1462,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                   min="0"
                   value={quoteBasePrice}
                   onChange={(e) => setQuoteBasePrice(Math.max(0, Number(e.target.value) || 0))}
-                  placeholder="למשל: 85"
+                  placeholder="למשל: 75"
                   className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none text-right font-semibold disabled:opacity-50"
                 />
               </div>
