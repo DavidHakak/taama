@@ -1819,12 +1819,16 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
 
           {/* Section 4: Live Grocery requirements + purchase tracking */}
           {(() => {
-            const purchasedCount = aggregatedIngredients.filter((i) =>
+            const purchasedItems = aggregatedIngredients.filter((i) =>
               purchasedIngredients.has(i.ingredientId)
-            ).length
+            )
+            const purchasedCount = purchasedItems.length
             const totalCount = aggregatedIngredients.length
             const remainingCount = totalCount - purchasedCount
             const purchasedPct = totalCount > 0 ? Math.round((purchasedCount / totalCount) * 100) : 0
+            const purchasedValue = purchasedItems.reduce((sum, i) => sum + i.totalCost, 0)
+            // Math.max: הפרש של שברים עשרוניים יכול לצאת ‎-0.00 כשהכל נרכש
+            const remainingValue = Math.max(0, grandTotal - purchasedValue)
             // סימון רכש נשמר לפי מזהה אירוע, ולכן זמין רק לאחר שמירת האירוע
             const canTrackPurchases = !!orderId
             const shoppingGroups = collectCategories(aggregatedIngredients, DEFAULT_INGREDIENT_CATEGORIES).map(
@@ -1872,6 +1876,30 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                         <ShoppingCart className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                         שמור את האירוע כדי לסמן אילו חומרי גלם כבר נרכשו.
                       </p>
+                    )}
+
+                    {totalCount > 0 && (
+                      <div className={`grid grid-cols-1 gap-2 ${canTrackPurchases ? 'sm:grid-cols-3' : ''}`}>
+                        {[
+                          { label: 'סה"כ קנייה', value: grandTotal, color: 'text-zinc-200' },
+                          ...(canTrackPurchases
+                            ? [
+                                { label: 'שווי שכבר נקנה', value: purchasedValue, color: 'text-emerald-400' },
+                                { label: 'נשאר לקנות', value: remainingValue, color: 'text-amber-500' },
+                              ]
+                            : []),
+                        ].map((tile) => (
+                          <div
+                            key={tile.label}
+                            className="flex sm:block items-center justify-between gap-2 p-3 bg-zinc-900/20 border border-zinc-900 rounded-xl"
+                          >
+                            <span className="block text-[10px] text-zinc-500 font-semibold">{tile.label}</span>
+                            <span className={`text-sm font-black font-mono ${tile.color}`}>
+                              ₪{tile.value.toFixed(2)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     )}
 
                     {canTrackPurchases && totalCount > 0 && (
