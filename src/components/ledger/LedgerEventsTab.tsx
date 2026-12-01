@@ -3,6 +3,7 @@
 import { Fragment, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronUp, Edit2, FileText, Plus } from 'lucide-react'
+import { overdueColor } from '@/components/ledger/AgingBar'
 import Money from '@/components/ledger/Money'
 import PaymentStateBadge from '@/components/ledger/PaymentStateBadge'
 import { formatDate } from '@/utils/dates'
@@ -163,7 +164,8 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
                       <td className="py-3 px-3">
                         <Money
                           value={item.remaining}
-                          className={`font-bold ${item.state === 'overdue' ? 'text-red-400' : item.remaining > 0 ? 'text-zinc-100' : 'text-zinc-600'}`}
+                          className={`font-bold ${item.remaining > 0 ? 'text-zinc-100' : 'text-zinc-600'}`}
+                          style={{ color: overdueColor(item.daysOverdue) }}
                         />
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">

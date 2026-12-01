@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { BookOpenText, Edit2, FileText, Loader2, TriangleAlert, Wallet } from 'lucide-react'
+import { overdueColor } from '@/components/ledger/AgingBar'
 import Money from '@/components/ledger/Money'
 import PaymentStateBadge from '@/components/ledger/PaymentStateBadge'
 import { formatDate } from '@/utils/dates'
@@ -71,7 +72,8 @@ export default function OrderPaymentsPanel({
           <span className="block text-[11px] font-semibold text-zinc-500">נותר</span>
           <Money
             value={item.remaining}
-            className={`text-base font-black ${item.state === 'overdue' ? 'text-red-400' : 'text-zinc-100'}`}
+            className="text-base font-black text-zinc-100"
+            style={{ color: overdueColor(item.daysOverdue) }}
           />
         </div>
         <div>

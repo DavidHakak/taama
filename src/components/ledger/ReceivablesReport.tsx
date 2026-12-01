@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { AlertCircle, ChevronLeft, HandCoins, Loader2, Plus } from 'lucide-react'
 import { createClient } from '@/utils/supabase/client'
 import { useCustomDialogs } from '@/hooks/useCustomDialogs'
-import AgingBar from '@/components/ledger/AgingBar'
+import AgingBar, { AGING_COLOR, AGING_PARTS, AgingDot, overdueColor } from '@/components/ledger/AgingBar'
 import ForecastChart from '@/components/ledger/ForecastChart'
 import Money from '@/components/ledger/Money'
 import PaymentStateBadge from '@/components/ledger/PaymentStateBadge'
@@ -18,6 +18,7 @@ import {
   daysLabel,
   paymentMethodLabel,
   type AgingBuckets,
+  type AgingKey,
   type CustomerLedger,
   type LedgerItem,
 } from '@/utils/ledger'
@@ -33,6 +34,10 @@ const TABS: { value: Tab; label: string }[] = [
 
 const th = 'py-3.5 px-4'
 const emptyAging = (): AgingBuckets => ({ notDue: 0, d1_30: 0, d31_60: 0, d61_90: 0, d90p: 0 })
+
+/** סכום בטבלת הגיול: מה שבאיחור צבוע בצבע הטווח שלו, כמו בפס */
+const agingText = (key: AgingKey) =>
+  key === 'notDue' ? {} : { className: 'font-bold', style: { color: AGING_COLOR[key] } }
 
 function StatCard({ label, children, sub }: { label: string; children: React.ReactNode; sub?: React.ReactNode }) {
   return (
@@ -148,7 +153,7 @@ export default function ReceivablesReport() {
         <span className="block text-xs text-zinc-500">{formatDate(item.eventDate)}</span>
       </td>
       <td className="py-3 px-4">
-        <Money value={item.remaining} className={`font-bold ${item.state === 'overdue' ? 'text-red-400' : 'text-zinc-100'}`} />
+        <Money value={item.remaining} className="font-bold text-zinc-100" style={{ color: overdueColor(item.daysOverdue) }} />
         {item.paid > 0 && (
           <span className="block text-[11px] text-zinc-500">
             מתוך <Money value={item.total} />
@@ -250,11 +255,14 @@ export default function ReceivablesReport() {
                     <tr className="border-b border-zinc-900 bg-black/40 text-zinc-400 text-xs font-bold tracking-wider">
                       <th className={th}>לקוח</th>
                       <th className={th}>יתרה פתוחה</th>
-                      <th className={th}>עוד לא הגיע מועד</th>
-                      <th className={th}>1–30</th>
-                      <th className={th}>31–60</th>
-                      <th className={th}>61–90</th>
-                      <th className={th}>90+</th>
+                      {AGING_PARTS.map((p) => (
+                        <th key={p.key} className={th}>
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <AgingDot k={p.key} />
+                            {p.short}
+                          </span>
+                        </th>
+                      ))}
                       <th className={th}>האיחור הוותיק</th>
                       <th className={th}>תשלום אחרון</th>
                       <th className={th} />
@@ -263,8 +271,12 @@ export default function ReceivablesReport() {
                   <tbody className="divide-y divide-zinc-900 text-zinc-300 text-sm">
                     {customerRows.map((l) => {
                       const s = l.summary
-                      const cell = (v: number, danger = false) =>
-                        v > 0 ? <Money value={v} className={danger ? 'text-red-400 font-semibold' : ''} /> : <span className="text-zinc-700">—</span>
+                      const cell = (key: AgingKey) =>
+                        s.aging[key] > 0 ? (
+                          <Money value={s.aging[key]} {...agingText(key)} />
+                        ) : (
+                          <span className="text-zinc-700">—</span>
+                        )
                       return (
                         <tr key={l.customer.id} className="hover:bg-zinc-900/20 transition-colors">
                           <td className="py-3 px-4 font-bold text-zinc-100">
@@ -280,12 +292,15 @@ export default function ReceivablesReport() {
                           <td className="py-3 px-4">
                             <Money value={s.openBalance} className="font-bold" />
                           </td>
-                          <td className="py-3 px-4">{cell(s.aging.notDue)}</td>
-                          <td className="py-3 px-4">{cell(s.aging.d1_30, true)}</td>
-                          <td className="py-3 px-4">{cell(s.aging.d31_60, true)}</td>
-                          <td className="py-3 px-4">{cell(s.aging.d61_90, true)}</td>
-                          <td className="py-3 px-4">{cell(s.aging.d90p, true)}</td>
-                          <td className="py-3 px-4 whitespace-nowrap text-xs font-semibold">
+                          {AGING_PARTS.map((p) => (
+                            <td key={p.key} className="py-3 px-4">
+                              {cell(p.key)}
+                            </td>
+                          ))}
+                          <td
+                            className="py-3 px-4 whitespace-nowrap text-xs font-semibold"
+                            style={{ color: overdueColor(s.oldestOverdueDays) }}
+                          >
                             {s.oldestOverdueDays > 0 ? daysLabel(s.oldestOverdueDays) : '—'}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap text-xs font-semibold">
@@ -318,21 +333,11 @@ export default function ReceivablesReport() {
                         <td className="py-3.5 px-4">
                           <Money value={totals.open} />
                         </td>
-                        <td className="py-3.5 px-4">
-                          <Money value={totals.aging.notDue} />
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <Money value={totals.aging.d1_30} />
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <Money value={totals.aging.d31_60} />
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <Money value={totals.aging.d61_90} />
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <Money value={totals.aging.d90p} />
-                        </td>
+                        {AGING_PARTS.map((p) => (
+                          <td key={p.key} className="py-3.5 px-4">
+                            <Money value={totals.aging[p.key]} {...(totals.aging[p.key] > 0 ? agingText(p.key) : {})} />
+                          </td>
+                        ))}
                         <td colSpan={3} />
                       </tr>
                     </tfoot>

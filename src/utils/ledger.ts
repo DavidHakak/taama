@@ -357,6 +357,17 @@ export interface AgingBuckets {
   d90p: number
 }
 
+export type AgingKey = keyof AgingBuckets
+
+/** טווח הגיול לפי ימי האיחור. 0 ומטה = עוד לא הגיע מועד */
+export function agingKeyForDays(daysOverdue: number): AgingKey {
+  if (daysOverdue <= 0) return 'notDue'
+  if (daysOverdue <= 30) return 'd1_30'
+  if (daysOverdue <= 60) return 'd31_60'
+  if (daysOverdue <= 90) return 'd61_90'
+  return 'd90p'
+}
+
 export interface LedgerSummary {
   /** חיובים שכבר נכנסו ליתרה (אירועים שהתקיימו, או שמועדם עבר) */
   billed: number
@@ -695,11 +706,7 @@ export function buildCustomerLedger(
       summary.overdue += item.remaining
       summary.overdueItemsCount += 1
       summary.oldestOverdueDays = Math.max(summary.oldestOverdueDays, item.daysOverdue)
-      const d = item.daysOverdue
-      if (d <= 30) summary.aging.d1_30 += item.remaining
-      else if (d <= 60) summary.aging.d31_60 += item.remaining
-      else if (d <= 90) summary.aging.d61_90 += item.remaining
-      else summary.aging.d90p += item.remaining
+      summary.aging[agingKeyForDays(item.daysOverdue)] += item.remaining
     } else if (item.inBalance && item.remaining > 0) {
       summary.notYetDue += item.remaining
       summary.aging.notDue += item.remaining
