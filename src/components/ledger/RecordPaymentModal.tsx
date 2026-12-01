@@ -86,14 +86,34 @@ function RecordPaymentDialog({
   const openItems = useMemo(() => openItemsForAllocation(ledger, paymentId), [ledger, paymentId])
   const focusItem = focusOrderId ? openItems.find((o) => o.orderId === focusOrderId) ?? null : null
 
+  const currentItems = openItems.filter((o) => !o.item.isFuture || o.item.state === 'overdue')
+  const futureItems = openItems.filter((o) => o.item.isFuture && o.item.state !== 'overdue')
+
+  /**
+   * חלוקה אוטומטית. כשהתשלום נרשם על אירוע מסוים הוא מקבל ראשון (עד היתרה שלו), וכל
+   * השאר — לפי המועד הוותיק ביותר: קודם אירועים שכבר התקיימו, ורק אחר כך עתידיים.
+   */
+  const autoAllocate = (total: number): Record<string, string> => {
+    const lines: { orderId: string; amount: number }[] = []
+    let rest = total
+    if (focusItem) {
+      const take = Math.min(rest, focusItem.remaining)
+      if (take > 0) lines.push({ orderId: focusItem.orderId, amount: take })
+      rest -= take
+    }
+    const others = (list: OpenItem[]) => list.filter((o) => o.orderId !== focusItem?.orderId)
+    const first = allocateFifo(rest, others(currentItems))
+    const second = allocateFifo(first.unallocated, others(futureItems))
+    return Object.fromEntries([...lines, ...first.lines, ...second.lines].map((l) => [l.orderId, agorotToInput(l.amount)]))
+  }
+
   // ברירת מחדל: בעריכה — מה שנשמר; על אירוע מסוים — היתרה שלו; אחרת ריק
   const initialAmount = editing ? editing.amount : focusItem ? focusItem.remaining : 0
   const initialLines = (): Record<string, string> => {
     if (editing) {
       return Object.fromEntries(editing.allocations.map((a) => [a.orderId, agorotToInput(a.amount)]))
     }
-    if (focusItem) return { [focusItem.orderId]: agorotToInput(focusItem.remaining) }
-    return {}
+    return focusItem ? autoAllocate(initialAmount) : {}
   }
 
   const [date, setDate] = useState(editing?.date ?? today)
@@ -105,8 +125,9 @@ function RecordPaymentDialog({
   const [receiptNumber, setReceiptNumber] = useState(editing?.payment.receipt_number ?? '')
   const [notes, setNotes] = useState(editing?.payment.notes ?? '')
   const [lines, setLines] = useState<Record<string, string>>(initialLines)
-  // החלוקה מתעדכנת אוטומטית לפי הסכום, עד שהמשתמש עורך שורה בעצמו
-  const [manualLines, setManualLines] = useState(!!editing || !!focusItem)
+  // החלוקה מתעדכנת אוטומטית לפי הסכום (גם כשמקלידים סכום חלקי לאירוע מסוים),
+  // עד שהמשתמש עורך שורה בעצמו. בעריכת תשלום שומרים את החלוקה שנשמרה
+  const [manualLines, setManualLines] = useState(!!editing)
   const [showFuture, setShowFuture] = useState(openItems.some((o) => o.item.isFuture && toAgorot(lines[o.orderId] || 0) > 0))
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -115,16 +136,6 @@ function RecordPaymentDialog({
   const lineAmount = (orderId: string) => parseMoneyInput(lines[orderId] ?? '') ?? 0
   const allocatedTotal = openItems.reduce((sum, o) => sum + lineAmount(o.orderId), 0)
   const leftover = amount - allocatedTotal
-
-  const currentItems = openItems.filter((o) => !o.item.isFuture || o.item.state === 'overdue')
-  const futureItems = openItems.filter((o) => o.item.isFuture && o.item.state !== 'overdue')
-
-  /** חלוקה אוטומטית: קודם האירועים שכבר התקיימו, ורק אחר כך עתידיים */
-  const autoAllocate = (total: number): Record<string, string> => {
-    const first = allocateFifo(total, currentItems)
-    const second = allocateFifo(first.unallocated, futureItems)
-    return Object.fromEntries([...first.lines, ...second.lines].map((l) => [l.orderId, agorotToInput(l.amount)]))
-  }
 
   const handleAmountChange = (text: string) => {
     setAmountText(text)
@@ -411,7 +422,9 @@ function RecordPaymentDialog({
                 </div>
               </div>
               <p className="text-[11px] font-semibold text-zinc-500">
-                החלוקה האוטומטית סוגרת קודם את האירוע שמועד התשלום שלו הכי מוקדם, ומה שנשאר עובר לאירוע הבא.
+                {focusItem
+                  ? `התשלום הולך קודם ל"${focusItem.item.name}". סכום חלקי משאיר בו יתרה לתשלום הבא, ועודף עובר לאירועים הפתוחים הוותיקים.`
+                  : 'החלוקה האוטומטית סוגרת קודם את האירוע שמועד התשלום שלו הכי מוקדם, ומה שנשאר עובר לאירוע הבא.'}
               </p>
 
               {openItems.length === 0 ? (
