@@ -2,35 +2,51 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { AlertCircle, Download, Loader2, ReceiptText } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { AlertCircle, Download, Edit2, FileText, Loader2, ReceiptText, Trash2 } from 'lucide-react'
 import { createClient } from '@/utils/supabase/client'
+import { useCustomDialogs } from '@/hooks/useCustomDialogs'
 import { DateInput } from '@/components/ui/DateInput'
 import { CustomSelect } from '@/components/ui/CustomSelect'
+import InvoiceModal from '@/components/ledger/InvoiceModal'
 import Money from '@/components/ledger/Money'
-import { errorMessage, fetchAllLedgerData, ledgerFor, type LedgerCustomerRow } from '@/components/ledger/ledgerData'
+import RecordPaymentModal, { type SavedPaymentResult } from '@/components/ledger/RecordPaymentModal'
+import {
+  DEFAULT_BUSINESS_SETTINGS,
+  errorMessage,
+  fetchAllLedgerData,
+  fetchBusinessSettings,
+  ledgerFor,
+  type BusinessSettings,
+  type LedgerCustomerRow,
+} from '@/components/ledger/ledgerData'
 import { addDaysIso, endOfMonthIso, formatDate, todayIso } from '@/utils/dates'
+import { formatMoney } from '@/utils/money'
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   paymentMethodLabel,
   paymentsCsv,
+  type CustomerLedger,
   type JournalRow,
+  type LedgerItem,
   type LedgerPaymentView,
   type PaymentMethod,
 } from '@/utils/ledger'
 
 interface JournalEntry {
   view: LedgerPaymentView
-  customerId: string
-  customerName: string
+  ledger: CustomerLedger
   customerTaxId: string | null
 }
 
 const th = 'py-3.5 px-4'
 
-/** יומן תקבולים: כל התשלומים בטווח תאריכים, סיכום לפי אמצעי תשלום, וייצוא לרואה החשבון */
+/** יומן תקבולים: כל התשלומים בטווח תאריכים, סיכום לפי אמצעי תשלום, עריכה, וייצוא לרואה החשבון */
 export default function PaymentsJournal() {
+  const router = useRouter()
   const supabase = createClient()
+  const { showAlert, showConfirm, CustomDialogs } = useCustomDialogs()
   const today = todayIso()
   const monthStart = `${today.slice(0, 7)}-01`
   const lastMonthEnd = addDaysIso(monthStart, -1)
@@ -44,20 +60,29 @@ export default function PaymentsJournal() {
   ]
 
   const [rows, setRows] = useState<LedgerCustomerRow[]>([])
+  const [settings, setSettings] = useState<BusinessSettings>(DEFAULT_BUSINESS_SETTINGS)
   const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [from, setFrom] = useState(monthStart)
   const [to, setTo] = useState(endOfMonthIso(today))
   const [methods, setMethods] = useState<Set<string>>(new Set())
   const [customerFilter, setCustomerFilter] = useState('')
+  const [editing, setEditing] = useState<{ customerId: string; paymentId: string } | null>(null)
+  const [invoiceItem, setInvoiceItem] = useState<LedgerItem | null>(null)
 
-  const fetchRows = useCallback(() => fetchAllLedgerData(supabase), [supabase])
+  const fetchAll = useCallback(
+    () => Promise.all([fetchAllLedgerData(supabase), fetchBusinessSettings(supabase)]),
+    [supabase]
+  )
 
   useEffect(() => {
     let cancelled = false
-    fetchRows()
-      .then((data) => {
-        if (!cancelled) setRows(data)
+    fetchAll()
+      .then(([data, business]) => {
+        if (cancelled) return
+        setRows(data)
+        setSettings(business)
       })
       .catch((err: unknown) => {
         console.error('Error loading payments journal:', err)
@@ -69,25 +94,23 @@ export default function PaymentsJournal() {
     return () => {
       cancelled = true
     }
-  }, [fetchRows])
+  }, [fetchAll])
+
+  const ledgers = useMemo(() => rows.map((row) => ledgerFor(row, { today })), [rows, today])
 
   const allEntries = useMemo<JournalEntry[]>(
     () =>
-      rows.flatMap((row) =>
-        ledgerFor(row, { today }).payments.map((view) => ({
-          view,
-          customerId: row.id,
-          customerName: row.name,
-          customerTaxId: row.company_number,
-        }))
-      ),
-    [rows, today]
+      ledgers.flatMap((ledger) => {
+        const row = rows.find((r) => r.id === ledger.customer.id)
+        return ledger.payments.map((view) => ({ view, ledger, customerTaxId: row?.company_number ?? null }))
+      }),
+    [ledgers, rows]
   )
 
   const entries = allEntries
     .filter((e) => (!from || e.view.date >= from) && (!to || e.view.date <= to))
     .filter((e) => methods.size === 0 || methods.has(e.view.method))
-    .filter((e) => !customerFilter || e.customerId === customerFilter)
+    .filter((e) => !customerFilter || e.ledger.customer.id === customerFilter)
     .sort((a, b) => b.view.date.localeCompare(a.view.date))
 
   const total = entries.reduce((sum, e) => sum + e.view.amount, 0)
@@ -98,6 +121,8 @@ export default function PaymentsJournal() {
   }
   const methodTotals = [...byMethod.entries()].sort((a, b) => b[1].amount - a[1].amount)
 
+  const editingLedger = editing ? ledgers.find((l) => l.customer.id === editing.customerId) : undefined
+
   const toggleMethod = (method: string) =>
     setMethods((prev) => {
       const next = new Set(prev)
@@ -106,12 +131,62 @@ export default function PaymentsJournal() {
       return next
     })
 
+  /** טעינה מחדש אחרי שינוי, וסנכרון ה-router עם המסד */
+  const runMutation = async (mutate: () => Promise<string | null>, failure: string) => {
+    try {
+      setBusy(true)
+      const message = await mutate()
+      const [data, business] = await fetchAll()
+      setRows(data)
+      setSettings(business)
+      router.refresh()
+      if (message) showAlert(message, 'הצלחה', 'success')
+    } catch (err: unknown) {
+      console.error(failure, err)
+      showAlert(errorMessage(err, failure), 'שגיאה', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handlePaymentSaved = (result: SavedPaymentResult) => {
+    const before = editingLedger ? new Map(editingLedger.items.map((i) => [i.id, i])) : new Map<string, LedgerItem>()
+    setEditing(null)
+    runMutation(async () => {
+      const reopened = result.orders.filter((o) => o.status === 'Completed' && before.get(o.id)?.order.status === 'Paid')
+      const nowPaid = result.orders.filter((o) => o.status === 'Paid' && before.get(o.id)?.order.status !== 'Paid')
+      return [
+        'התשלום עודכן.',
+        nowPaid.length > 0 ? `סומנו כ'שולם': ${nowPaid.map((o) => before.get(o.id)?.name).join(', ')}.` : '',
+        reopened.length > 0 ? `נפתחו שוב לתשלום: ${reopened.map((o) => before.get(o.id)?.name).join(', ')}.` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    }, 'שגיאה ברענון היומן')
+  }
+
+  const handleDelete = ({ view, ledger }: JournalEntry) => {
+    const reopened = view.allocations.map((a) => `"${a.orderName}"`).join(', ')
+    showConfirm(
+      `למחוק לגמרי את התשלום של ${ledger.customer.name} מ-${formatDate(view.date)} על ${formatMoney(view.amount)}?` +
+        (reopened ? `\n${reopened} ייפתחו שוב לתשלום על הסכום ששויך אליהם.` : '') +
+        '\nהמחיקה סופית ואי אפשר לבטל אותה.',
+      () =>
+        runMutation(async () => {
+          const { error: rpcError } = await supabase.rpc('delete_customer_payment', { p_payment_id: view.id })
+          if (rpcError) throw rpcError
+          return 'התשלום נמחק מהיומן ומהכרטסת.'
+        }, 'שגיאה במחיקת התשלום'),
+      'מחיקת תשלום'
+    )
+  }
+
   const exportCsv = () => {
     const journalRows: JournalRow[] = [...entries]
       .sort((a, b) => a.view.date.localeCompare(b.view.date))
       .map((e) => ({
         date: e.view.date,
-        customerName: e.customerName,
+        customerName: e.ledger.customer.name,
         customerTaxId: e.customerTaxId,
         amount: e.view.amount,
         method: e.view.method,
@@ -144,11 +219,11 @@ export default function PaymentsJournal() {
             <ReceiptText className="h-8 w-8 text-amber-500" />
             יומן תקבולים
           </h1>
-          <p className="text-zinc-400 text-sm mt-1">כל התשלומים שהתקבלו, לפי תאריך ואמצעי תשלום — עם ייצוא לרואה החשבון.</p>
+          <p className="text-zinc-400 text-sm mt-1">כל התשלומים שהתקבלו, לפי תאריך ואמצעי תשלום — עם עריכה וייצוא לרואה החשבון.</p>
         </div>
         <button
           type="button"
-          disabled={loading || entries.length === 0}
+          disabled={loading || busy || entries.length === 0}
           onClick={exportCsv}
           className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:via-amber-600 hover:to-yellow-500 text-pure-white font-bold text-xs rounded-xl shadow-lg shadow-amber-500/10 transition-all cursor-pointer disabled:opacity-50"
         >
@@ -274,11 +349,13 @@ export default function PaymentsJournal() {
                     <th className={th}>סכום</th>
                     <th className={th}>אמצעי ופרטים</th>
                     <th className={th}>קבלה</th>
-                    <th className={th}>על אירועים</th>
+                    <th className={th}>על אירועים · חשבונית</th>
+                    <th className={`${th} text-left`}>פעולות</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-900 text-zinc-300 text-sm">
-                  {entries.map(({ view, customerId, customerName }) => {
+                  {entries.map((entry) => {
+                    const { view, ledger } = entry
                     const p = view.payment
                     const details = [
                       p.reference,
@@ -289,8 +366,8 @@ export default function PaymentsJournal() {
                       <tr key={view.id} className="hover:bg-zinc-900/20 transition-colors align-top">
                         <td className="py-3 px-4 font-semibold text-zinc-200 whitespace-nowrap">{formatDate(view.date)}</td>
                         <td className="py-3 px-4">
-                          <Link href={`/customers/${customerId}`} className="font-bold text-zinc-100 hover:text-amber-400 transition-colors">
-                            {customerName}
+                          <Link href={`/customers/${ledger.customer.id}`} className="font-bold text-zinc-100 hover:text-amber-400 transition-colors">
+                            {ledger.customer.name}
                           </Link>
                         </td>
                         <td className="py-3 px-4">
@@ -299,6 +376,7 @@ export default function PaymentsJournal() {
                         <td className="py-3 px-4">
                           <span className="block font-semibold text-zinc-200">{paymentMethodLabel(view.method)}</span>
                           {details.length > 0 && <span className="block text-[11px] text-zinc-500">{details.join(' · ')}</span>}
+                          {p.notes && <span className="block text-[11px] text-zinc-500 mt-0.5 max-w-xs">{p.notes}</span>}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           {p.receipt_number ? (
@@ -309,21 +387,68 @@ export default function PaymentsJournal() {
                             <span className="text-zinc-600">—</span>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-xs text-zinc-400 min-w-[180px]">
+                        <td className="py-3 px-4 text-xs text-zinc-400 min-w-[220px]">
                           {view.allocations.length === 0
                             ? 'זכות לקוח (לא שויך)'
-                            : view.allocations.map((a) => (
-                                <span key={a.orderId} className="block">
-                                  {a.orderName} · {formatDate(a.eventDate)} — <Money value={a.amount} />
-                                </span>
-                              ))}
+                            : view.allocations.map((a) => {
+                                const item = ledger.items.find((i) => i.id === a.orderId)
+                                return (
+                                  <span key={a.orderId} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-0.5">
+                                    <span>
+                                      {a.orderName} · {formatDate(a.eventDate)} — <Money value={a.amount} />
+                                    </span>
+                                    {item && (
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => setInvoiceItem(item)}
+                                        title={item.order.invoice_number ? 'עריכה או הסרה של החשבונית' : 'הזנת חשבונית לאירוע'}
+                                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 ${
+                                          item.order.invoice_number
+                                            ? 'border-zinc-800 text-zinc-300 hover:text-amber-400 hover:border-amber-500/30'
+                                            : 'border-dashed border-zinc-800 text-zinc-500 hover:text-amber-400 hover:border-amber-500/30'
+                                        }`}
+                                      >
+                                        <FileText className="h-3 w-3" />
+                                        {item.order.invoice_number ? (
+                                          <span className="font-mono">{item.order.invoice_number}</span>
+                                        ) : (
+                                          'חשבונית'
+                                        )}
+                                      </button>
+                                    )}
+                                  </span>
+                                )
+                              })}
+                        </td>
+                        <td className="py-3 px-4 text-left whitespace-nowrap">
+                          <div className="inline-flex gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setEditing({ customerId: ledger.customer.id, paymentId: view.id })}
+                              title="ערוך את פרטי התשלום"
+                              className="inline-flex p-2 bg-zinc-900 hover:bg-amber-500/10 text-zinc-400 hover:text-amber-400 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleDelete(entry)}
+                              title="מחק את התשלום לגמרי"
+                              className="inline-flex p-2 bg-zinc-900 hover:bg-red-500/10 text-zinc-400 hover:text-red-400 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     )
                   })}
                   {entries.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-sm text-zinc-500">
+                      <td colSpan={7} className="py-10 text-center text-sm text-zinc-500">
                         אין תשלומים בטווח ובסינון שנבחרו.
                       </td>
                     </tr>
@@ -333,6 +458,35 @@ export default function PaymentsJournal() {
             </div>
           </div>
         </>
+      )}
+
+      {editingLedger && (
+        <RecordPaymentModal
+          isOpen={!!editing}
+          ledger={editingLedger}
+          paymentId={editing?.paymentId}
+          onClose={() => setEditing(null)}
+          onSaved={handlePaymentSaved}
+        />
+      )}
+      <InvoiceModal
+        isOpen={!!invoiceItem}
+        items={invoiceItem ? [invoiceItem] : []}
+        showAllocationNumber={settings.taxStatus === 'licensed'}
+        onClose={() => setInvoiceItem(null)}
+        onSaved={() => {
+          setInvoiceItem(null)
+          runMutation(async () => 'החשבונית עודכנה.', 'שגיאה ברענון היומן')
+        }}
+      />
+      <CustomDialogs />
+      {busy && (
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-zinc-950/85 border border-zinc-900 rounded-2xl p-6 flex flex-col items-center shadow-2xl">
+            <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+            <p className="text-zinc-200 text-sm font-bold">מעבד בקשה, אנא המתן...</p>
+          </div>
+        </div>
       )}
     </div>
   )
