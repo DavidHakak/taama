@@ -6,6 +6,7 @@ import { eq, and, not, inArray } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { createClient as createSupabaseServerClient } from '@/utils/supabase/server'
 import { getSubscriptionsForTopic, sendToSubscriptions } from '@/utils/push'
+import { denyUnlessStaff } from '@/utils/staff-auth'
 
 // --- Shop Products CRUD ---
 export async function createShopProduct(data: {
@@ -20,6 +21,9 @@ export async function createShopProduct(data: {
     ingredients: { ingredientId: string; quantity: number }[]
   }[]
 }) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.transaction(async (tx) => {
       // 1. Insert product
@@ -83,6 +87,9 @@ export async function updateShopProduct(
     }[]
   }
 ) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.transaction(async (tx) => {
       // 1. Update product basic details
@@ -136,6 +143,9 @@ export async function updateShopProduct(
 }
 
 export async function deleteShopProduct(id: string) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.transaction(async (tx) => {
       // Cascade delete on public.shop_product_variants handles ingredient deletions automatically
@@ -170,6 +180,9 @@ export async function deleteShopProduct(id: string) {
 
 // --- Shop Events CRUD ---
 export async function createShopEvent(data: { name: string; pickupDate: string; isActive: boolean; isSpecial?: boolean }) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     const todayStr = new Date().toLocaleDateString('en-CA')
     if (data.pickupDate < todayStr) {
@@ -197,6 +210,9 @@ export async function createShopEvent(data: { name: string; pickupDate: string; 
 }
 
 export async function duplicateShopEvent(eventId: string, name: string, pickupDate: string, isSpecial?: boolean) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     const todayStr = new Date().toLocaleDateString('en-CA')
     if (pickupDate < todayStr) {
@@ -227,6 +243,9 @@ export async function duplicateShopEvent(eventId: string, name: string, pickupDa
 }
 
 export async function deleteShopEvent(id: string) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     const res = await db.transaction(async (tx) => {
       // Check if there are orders for this event
@@ -327,6 +346,9 @@ export async function sendEventAnnouncement(eventId: string) {
 }
 
 export async function toggleEventStatus(id: string, isActive: boolean) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     if (isActive) {
       const [event] = await db
@@ -357,6 +379,9 @@ export async function toggleEventStatus(id: string, isActive: boolean) {
 
 // --- Shop Orders Status ---
 export async function updateOrderStatus(orderId: string, status: string) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.update(shopOrders).set({ status }).where(eq(shopOrders.id, orderId))
     revalidatePath('/shop-admin')
@@ -369,6 +394,9 @@ export async function updateOrderStatus(orderId: string, status: string) {
 
 // --- Customer Block Management ---
 export async function toggleUserBlock(userId: string, isBlocked: boolean) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.update(profiles).set({ is_blocked: isBlocked }).where(eq(profiles.id, userId))
     revalidatePath('/registered-users')
@@ -388,6 +416,9 @@ export async function createShopPromotion(data: {
   isActive: boolean
   sizeType: string | null
 }) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.insert(shopPromotions).values({
       name: data.name,
@@ -417,6 +448,9 @@ export async function updateShopPromotion(
     sizeType: string | null
   }
 ) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db
       .update(shopPromotions)
@@ -439,6 +473,9 @@ export async function updateShopPromotion(
 }
 
 export async function togglePromotionStatus(id: string, isActive: boolean) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.update(shopPromotions).set({ is_active: isActive }).where(eq(shopPromotions.id, id))
     revalidatePath('/')
@@ -451,6 +488,9 @@ export async function togglePromotionStatus(id: string, isActive: boolean) {
 }
 
 export async function deleteShopPromotion(id: string) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.delete(shopPromotions).where(eq(shopPromotions.id, id))
     revalidatePath('/')
@@ -472,6 +512,9 @@ export async function createShopCoupon(data: {
   expirationDate: string | null
   isActive: boolean
 }) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.insert(shopCoupons).values({
       code: data.code.trim().toUpperCase(),
@@ -502,6 +545,9 @@ export async function updateShopCoupon(
     isActive: boolean
   }
 ) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db
       .update(shopCoupons)
@@ -524,6 +570,9 @@ export async function updateShopCoupon(
 }
 
 export async function toggleCouponStatus(id: string, isActive: boolean) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.update(shopCoupons).set({ is_active: isActive }).where(eq(shopCoupons.id, id))
     revalidatePath('/shop-admin')
@@ -535,6 +584,9 @@ export async function toggleCouponStatus(id: string, isActive: boolean) {
 }
 
 export async function deleteShopCoupon(id: string) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.delete(shopCoupons).where(eq(shopCoupons.id, id))
     revalidatePath('/shop-admin')
@@ -613,6 +665,9 @@ export async function editShopOrder(
   items: { productId: string; quantity: number; price: number; sizeType: string }[],
   couponCode?: string | null
 ) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.transaction(async (tx) => {
       // 1. Fetch current order details
@@ -753,6 +808,9 @@ export async function editShopOrder(
 }
 
 export async function deleteShopOrder(orderId: string) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.transaction(async (tx) => {
       // 1. Delete order items first
@@ -771,6 +829,9 @@ export async function deleteShopOrder(orderId: string) {
 }
 
 export async function saveStoreSettings(address: string, hours: string, cutoffHours: number, phone: string, email: string, sizes?: string) {
+  const denied = await denyUnlessStaff()
+  if (denied) return denied
+
   try {
     await db.transaction(async (tx) => {
       // 1. Save pickup_address
