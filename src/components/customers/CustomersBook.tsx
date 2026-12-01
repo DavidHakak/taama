@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
@@ -20,6 +20,8 @@ import {
   ChevronDown,
   ChevronUp,
   Calendar,
+  BookOpenText,
+  ArrowDownWideNarrow,
 } from 'lucide-react'
 import CustomerFormModal, {
   CUSTOMER_COLUMNS,
@@ -30,27 +32,14 @@ import CustomerFormModal, {
   type CustomerSegment,
 } from '@/components/customers/CustomerFormModal'
 import { useCustomDialogs } from '@/hooks/useCustomDialogs'
-import { formatDate } from '@/utils/dates'
+import { formatDate, todayIso } from '@/utils/dates'
+import { ORDER_STATUS_LABELS, type CustomerLedger } from '@/utils/ledger'
+import Money from '@/components/ledger/Money'
+import PaymentStateBadge from '@/components/ledger/PaymentStateBadge'
+import { LEDGER_ORDER_COLUMNS, LEDGER_PAYMENT_COLUMNS, ledgerFor, type LedgerCustomerRow } from '@/components/ledger/ledgerData'
 
-interface CustomerOrder {
-  id: string
-  client_name: string
-  event_date: string
-  status: string
-  issues_receipt: boolean | null
-}
-
-interface CustomerRow extends Customer {
-  // הזמנות הקייטרינג של הלקוח
-  orders: CustomerOrder[]
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  Draft: 'טיוטה',
-  Confirmed: 'מאושר',
-  Completed: 'הושלם',
-  Paid: 'שולם',
-}
+// הזמנות הקייטרינג והתשלומים של הלקוח (הכרטסת שלו)
+type CustomerRow = LedgerCustomerRow
 
 interface CustomersBookProps {
   /** העסק שהרשימה שלו מוצגת; לקוח המשויך לשניהם מופיע בשתי הרשימות */
@@ -73,6 +62,8 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
   const [customers, setCustomers] = useState<CustomerRow[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [typeFilter, setTypeFilter] = useState<'all' | 'private' | 'company'>('all')
+  const [balanceFilter, setBalanceFilter] = useState<'all' | 'balance' | 'overdue'>('all')
+  const [sortByBalance, setSortByBalance] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const [modalOpen, setModalOpen] = useState(false)
@@ -81,18 +72,14 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
   const fetchCustomers = async () => {
     try {
       setLoading(true)
-      // ההזמנות נטענות גם בחנות השבת, כי הן שקובעות אם מותר למחוק את הלקוח
+      // ההזמנות נטענות גם בחנות השבת, כי הן שקובעות אם מותר למחוק את הלקוח.
+      // בקייטרינג נטענים גם התשלומים, לחישוב היתרה של כל לקוח.
       const { data, error: fetchError } = await supabase
         .from('customers')
         .select(`
           ${CUSTOMER_COLUMNS},
-          orders (
-            id,
-            client_name,
-            event_date,
-            status,
-            issues_receipt
-          )
+          orders ( ${LEDGER_ORDER_COLUMNS} )
+          ${showOrders ? `, customer_payments ( ${LEDGER_PAYMENT_COLUMNS} )` : ''}
         `)
         .eq(SEGMENT_FLAG[segment], true)
         .order('name', { ascending: true })
@@ -102,6 +89,7 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
         ((data as unknown as CustomerRow[]) || []).map((c) => ({
           ...c,
           orders: [...(c.orders || [])].sort((a, b) => b.event_date.localeCompare(a.event_date)),
+          customer_payments: c.customer_payments || [],
         }))
       )
     } catch (err: unknown) {
@@ -137,9 +125,9 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
     try {
       setLoading(true)
       const { error: mutationError } = await mutate()
-      // 23503 = הפרת מפתח זר: נוצרה ללקוח הזמנה בינתיים
+      // 23503 = הפרת מפתח זר: נוצרו ללקוח הזמנה או תשלום בינתיים
       if (mutationError?.code === '23503') {
-        throw new Error('ללקוח יש הזמנות משויכות, ולכן לא ניתן למחוק אותו.')
+        throw new Error('ללקוח יש הזמנות או תשלומים משויכים, ולכן לא ניתן למחוק אותו.')
       }
       if (mutationError) throw new Error(mutationError.message)
       await fetchCustomers()
@@ -194,10 +182,22 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
     )
   }
 
+  // הכרטסת של כל לקוח (קייטרינג בלבד): יתרה, איחור, ומצב התשלום של כל אירוע
+  const ledgers = useMemo(() => {
+    const map = new Map<string, CustomerLedger>()
+    if (!showOrders) return map
+    const today = todayIso()
+    for (const c of customers) map.set(c.id, ledgerFor(c, { today }))
+    return map
+  }, [customers, showOrders])
+
   const query = searchTerm.trim().toLowerCase()
   const queryDigits = query.replace(/[\s\-().]/g, '')
   const filteredCustomers = customers.filter((c) => {
     if (typeFilter !== 'all' && c.customer_type !== typeFilter) return false
+    const summary = ledgers.get(c.id)?.summary
+    if (balanceFilter === 'balance' && !(summary && summary.netBalance > 0)) return false
+    if (balanceFilter === 'overdue' && !(summary && summary.overdue > 0)) return false
     if (!query) return true
     return (
       c.name.toLowerCase().includes(query) ||
@@ -206,8 +206,13 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
       (!!queryDigits && (c.company_number || '').includes(queryDigits))
     )
   })
+  if (sortByBalance) {
+    filteredCustomers.sort(
+      (a, b) => (ledgers.get(b.id)?.summary.netBalance ?? 0) - (ledgers.get(a.id)?.summary.netBalance ?? 0)
+    )
+  }
 
-  const columnCount = showOrders ? 6 : 5
+  const columnCount = showOrders ? 7 : 5
 
   return (
     <div className="space-y-6" dir="rtl">
@@ -252,6 +257,39 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
             </button>
           ))}
         </div>
+        {showOrders && (
+          <div className="flex flex-wrap gap-2">
+            {([
+              { label: 'כל היתרות', value: 'all' as const },
+              { label: 'עם יתרה', value: 'balance' as const },
+              { label: 'באיחור', value: 'overdue' as const },
+            ]).map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => setBalanceFilter(opt.value)}
+                className={`px-4 py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
+                  balanceFilter === opt.value
+                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                    : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+            <button
+              onClick={() => setSortByBalance((v) => !v)}
+              aria-pressed={sortByBalance}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
+                sortByBalance
+                  ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                  : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+              }`}
+            >
+              <ArrowDownWideNarrow className="h-3.5 w-3.5" />
+              מיון לפי יתרה
+            </button>
+          </div>
+        )}
         <button
           onClick={handleOpenCreate}
           disabled={loading && customers.length > 0}
@@ -288,6 +326,7 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
                   <th className="py-4.5 px-6">סוג</th>
                   <th className="py-4.5 px-6">טלפון</th>
                   <th className="py-4.5 px-6">מייל</th>
+                  {showOrders && <th className="py-4.5 px-6">יתרה</th>}
                   {showOrders && <th className="py-4.5 px-6">הזמנות</th>}
                   <th className="py-4.5 px-6 text-left">פעולות</th>
                 </tr>
@@ -297,11 +336,19 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
                   const isExpanded = expandedId === c.id
                   const TypeIcon = c.customer_type === 'company' ? Building2 : User
                   const alsoInOther = c[SEGMENT_FLAG[otherSegment]]
+                  const ledger = ledgers.get(c.id)
+                  const itemsById = new Map(ledger?.items.map((i) => [i.id, i]) ?? [])
                   return (
                     <Fragment key={c.id}>
                       <tr className="hover:bg-zinc-900/20 transition-colors">
                         <td className="py-4 px-6">
-                          <span className="block font-bold text-zinc-100">{c.name}</span>
+                          {showOrders ? (
+                            <Link href={`/customers/${c.id}`} className="block font-bold text-zinc-100 hover:text-amber-400 transition-colors">
+                              {c.name}
+                            </Link>
+                          ) : (
+                            <span className="block font-bold text-zinc-100">{c.name}</span>
+                          )}
                           {c.company_number && (
                             <span className="block text-xxs font-mono font-semibold text-zinc-500 mt-0.5">
                               ח.פ {c.company_number}
@@ -351,6 +398,31 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
                           )}
                         </td>
                         {showOrders && (
+                          <td className="py-4 px-6 whitespace-nowrap">
+                            {ledger && (ledger.items.length > 0 || ledger.payments.length > 0) ? (
+                              <Link href={`/customers/${c.id}`} className="block hover:opacity-80">
+                                {ledger.summary.netBalance < 0 ? (
+                                  <span className="text-xs font-bold text-emerald-400">
+                                    זכות <Money value={-ledger.summary.netBalance} />
+                                  </span>
+                                ) : (
+                                  <Money
+                                    value={ledger.summary.netBalance}
+                                    className={`font-bold ${ledger.summary.netBalance > 0 ? 'text-zinc-100' : 'text-zinc-500'}`}
+                                  />
+                                )}
+                                {ledger.summary.overdue > 0 && (
+                                  <span className="block text-[11px] font-bold text-red-400">
+                                    באיחור <Money value={ledger.summary.overdue} />
+                                  </span>
+                                )}
+                              </Link>
+                            ) : (
+                              <span className="text-xs text-zinc-600 font-semibold">—</span>
+                            )}
+                          </td>
+                        )}
+                        {showOrders && (
                           <td className="py-4 px-6">
                             {c.orders.length === 0 ? (
                               <span className="text-xs text-zinc-600 font-semibold">אין הזמנות</span>
@@ -367,6 +439,15 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
                           </td>
                         )}
                         <td className="py-4 px-6 text-left space-x-2 space-x-reverse whitespace-nowrap">
+                          {showOrders && (
+                            <Link
+                              href={`/customers/${c.id}`}
+                              title="כרטסת לקוח"
+                              className="inline-flex p-2 bg-zinc-900 hover:bg-amber-500/10 text-zinc-400 hover:text-amber-400 rounded-lg transition-all"
+                            >
+                              <BookOpenText className="h-4 w-4" />
+                            </Link>
+                          )}
                           <button
                             onClick={() => handleOpenEdit(c)}
                             disabled={loading}
@@ -389,23 +470,32 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
                         <tr className="bg-black/30">
                           <td colSpan={columnCount} className="px-6 py-3">
                             <div className="space-y-1.5">
-                              {c.orders.map((o) => (
-                                <Link
-                                  key={o.id}
-                                  href={`/orders/${o.id}`}
-                                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg border border-zinc-900 bg-zinc-950 hover:border-zinc-800 hover:bg-zinc-900/40 transition-all"
-                                >
-                                  <span className="text-xs font-bold text-zinc-200 flex-1 min-w-[140px]">{o.client_name}</span>
-                                  <span className="inline-flex items-center gap-1 text-xxs font-semibold text-zinc-400">
-                                    <Calendar className="h-3 w-3 text-zinc-500" />
-                                    {formatDate(o.event_date)}
-                                  </span>
-                                  <span className="text-xxs font-bold text-zinc-400">{STATUS_LABELS[o.status] || o.status}</span>
-                                  <span className="text-xxs font-semibold text-zinc-500">
-                                    {o.issues_receipt === true ? 'עם קבלה' : o.issues_receipt === false ? 'ללא קבלה' : 'קבלה: לא סומן'}
-                                  </span>
-                                </Link>
-                              ))}
+                              {c.orders.map((o) => {
+                                const item = itemsById.get(o.id)
+                                return (
+                                  <Link
+                                    key={o.id}
+                                    href={`/orders/${o.id}`}
+                                    className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg border border-zinc-900 bg-zinc-950 hover:border-zinc-800 hover:bg-zinc-900/40 transition-all"
+                                  >
+                                    <span className="text-xs font-bold text-zinc-200 flex-1 min-w-[140px]">{o.client_name}</span>
+                                    <span className="inline-flex items-center gap-1 text-xxs font-semibold text-zinc-400">
+                                      <Calendar className="h-3 w-3 text-zinc-500" />
+                                      {formatDate(o.event_date)}
+                                    </span>
+                                    <span className="text-xxs font-bold text-zinc-400">{ORDER_STATUS_LABELS[o.status] || o.status}</span>
+                                    <span className="text-xxs font-semibold text-zinc-500">
+                                      {o.issues_receipt === true ? 'עם קבלה' : o.issues_receipt === false ? 'ללא קבלה' : 'קבלה: לא סומן'}
+                                    </span>
+                                    {item && (
+                                      <>
+                                        <Money value={item.total} className="text-xs text-zinc-300" />
+                                        <PaymentStateBadge item={item} />
+                                      </>
+                                    )}
+                                  </Link>
+                                )
+                              })}
                             </div>
                           </td>
                         </tr>

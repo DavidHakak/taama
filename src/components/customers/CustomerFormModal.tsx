@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
-import { Building2, Check, ChefHat, Hash, Loader2, Mail, Phone, ShoppingBag, User, Users, X } from 'lucide-react'
+import { Building2, Check, ChefHat, Hash, Loader2, Mail, Phone, ShoppingBag, User, Users, Wallet, X } from 'lucide-react'
+import PaymentTermsSelect from '@/components/ledger/PaymentTermsSelect'
+import { agorotToInput, fromAgorot, parseMoneyInput, toAgorot } from '@/utils/money'
 
 export type CustomerType = 'private' | 'company'
 export type CustomerSegment = 'catering' | 'shabbat'
@@ -18,6 +20,11 @@ export interface Customer {
   // שיוך: קייטרינג, חנות שבת או שניהם (לפחות אחד)
   is_catering: boolean
   is_shabbat: boolean
+  /** תנאי התשלום של הלקוח בקייטרינג: 'immediate' | 'eom' | 'eom+N' | 'net+N' */
+  payment_terms: string
+  /** מסגרת אשראי בש"ח; ריק = ללא מסגרת */
+  credit_limit: number | string | null
+  billing_notes: string | null
   created_at?: string
 }
 
@@ -45,7 +52,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const normalizeCompanyNumber = (value: string) => value.replace(/[\s\-.]/g, '')
 const COMPANY_NUMBER_PATTERN = /^\d{9}$/
 
-export const CUSTOMER_COLUMNS = 'id, customer_type, name, phone, email, company_number, is_catering, is_shabbat, created_at'
+export const CUSTOMER_COLUMNS =
+  'id, customer_type, name, phone, email, company_number, is_catering, is_shabbat, payment_terms, credit_limit, billing_notes, created_at'
 
 interface CustomerFormModalProps {
   isOpen: boolean
@@ -87,6 +95,11 @@ function CustomerFormDialog({
     catering: customer ? customer.is_catering : defaultSegment === 'catering',
     shabbat: customer ? customer.is_shabbat : defaultSegment === 'shabbat',
   })
+  const [paymentTerms, setPaymentTerms] = useState(customer?.payment_terms ?? 'immediate')
+  const [creditLimit, setCreditLimit] = useState(
+    customer?.credit_limit !== null && customer?.credit_limit !== undefined ? agorotToInput(toAgorot(customer.credit_limit)) : ''
+  )
+  const [billingNotes, setBillingNotes] = useState(customer?.billing_notes ?? '')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -128,6 +141,11 @@ function CustomerFormDialog({
       setError('כתובת המייל אינה תקינה')
       return
     }
+    const creditLimitAgorot = creditLimit.trim() ? parseMoneyInput(creditLimit) : null
+    if (creditLimit.trim() && creditLimitAgorot === null) {
+      setError('מסגרת האשראי צריכה להיות סכום בש"ח (למשל 20000)')
+      return
+    }
 
     const payload = {
       customer_type: customerType,
@@ -137,6 +155,9 @@ function CustomerFormDialog({
       company_number: companyDigits || null,
       is_catering: segments.catering,
       is_shabbat: segments.shabbat,
+      payment_terms: paymentTerms,
+      credit_limit: creditLimitAgorot === null ? null : fromAgorot(creditLimitAgorot),
+      billing_notes: billingNotes.trim() || null,
     }
 
     try {
@@ -162,8 +183,8 @@ function CustomerFormDialog({
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/85 backdrop-blur-xs" dir="rtl">
-      <div className="w-full max-w-md bg-zinc-950 border border-zinc-900 rounded-2xl overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-        <div className="h-14 flex items-center justify-between px-6 border-b border-zinc-900">
+      <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col bg-zinc-950 border border-zinc-900 rounded-2xl overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div className="h-14 shrink-0 flex items-center justify-between px-6 border-b border-zinc-900">
           <h3 className="text-base font-bold text-white flex items-center gap-2">
             <Users className="h-5 w-5 text-amber-500" />
             {isEdit ? 'עריכת לקוח' : 'לקוח חדש'}
@@ -184,7 +205,7 @@ function CustomerFormDialog({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 text-right">
+        <form onSubmit={handleSubmit} className="p-6 space-y-5 text-right overflow-y-auto">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
               שיוך <span className="text-amber-500">*</span>{' '}
@@ -327,6 +348,54 @@ function CustomerFormDialog({
               />
             </div>
           </div>
+
+          {segments.catering && (
+            <div className="space-y-4 p-4 bg-black/30 border border-zinc-900 rounded-xl">
+              <h4 className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
+                <Wallet className="h-4 w-4" />
+                גבייה ותשלום בקייטרינג
+              </h4>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">תנאי תשלום</label>
+                <PaymentTermsSelect
+                  value={paymentTerms}
+                  onChange={(code) => setPaymentTerms(code ?? 'immediate')}
+                  disabled={submitting}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                  מסגרת אשראי <span className="text-zinc-600 normal-case">(אופציונלי, ₪)</span>
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  dir="ltr"
+                  disabled={submitting}
+                  value={creditLimit}
+                  onChange={(e) => setCreditLimit(e.target.value)}
+                  placeholder="ללא מסגרת"
+                  className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white placeholder-zinc-600 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none text-right font-semibold font-mono disabled:opacity-50"
+                />
+                <p className="text-[11px] font-semibold text-zinc-500 mt-1.5">
+                  בהזמנה חדשה תוצג אזהרה כשהיתרה הפתוחה יחד עם האירוע עוברת את המסגרת.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                  הערות גבייה <span className="text-zinc-600 normal-case">(אופציונלי)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  disabled={submitting}
+                  value={billingNotes}
+                  onChange={(e) => setBillingNotes(e.target.value)}
+                  placeholder="למשל: חשבוניות למייל הנהלת החשבונות, משלמים ב-10 לחודש"
+                  className="w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white placeholder-zinc-600 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none text-right disabled:opacity-50 resize-y"
+                />
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-900">
             <button
