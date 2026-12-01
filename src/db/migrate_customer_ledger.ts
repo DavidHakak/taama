@@ -276,7 +276,8 @@ async function run() {
                 from public.payment_allocations a
                 join public.customer_payments p on p.id = a.payment_id
                 where a.order_id = v_order.id
-                order by p.payment_date desc, p.created_at desc, a.created_at desc
+                -- אותו סדר כמו ב-buildCustomerLedger: תאריך, זמן רישום, ואז מזהה התשלום
+                order by p.payment_date desc, p.created_at desc, p.id desc
               loop
                 exit when v_excess <= 0;
                 if v_alloc.amount <= v_excess then
