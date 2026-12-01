@@ -56,7 +56,9 @@ export default function LedgerPaymentsTab({ ledger, busy, onEdit, onDelete }: Le
                     {details.length > 0 && <span className="block text-[11px] font-semibold text-zinc-500">{details.join(' · ')}</span>}
                     <div className="flex flex-wrap gap-1 mt-1">
                       {view.isLegacy && (
-                        <span className={`${smallBadge} bg-zinc-900/60 text-zinc-400 border-zinc-800`}>נרשם אוטומטית</span>
+                        <span className={`${smallBadge} bg-amber-500/10 text-amber-400 border-amber-500/20`}>
+                          נרשם אוטומטית · לעדכן פרטים
+                        </span>
                       )}
                       {view.isPendingCheck && (
                         <span className={`${smallBadge} bg-blue-500/10 text-blue-400 border-blue-500/20`}>צ&apos;ק שטרם נפרע</span>

@@ -184,6 +184,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
   const whatsappPhone = toWhatsappPhone(row.phone)
   const hasDebt = summary.netBalance > 0
   const creditPlan = planCreditApplication(ledger)
+  const legacyPayments = ledger.payments.filter((p) => p.isLegacy)
   const TypeIcon = row.customer_type === 'company' ? Building2 : User
   const statementHref = `/customers/${row.id}/statement${range.from || range.to ? `?from=${range.from}&to=${range.to}` : ''}`
 
@@ -376,6 +377,24 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
         </div>
       )}
 
+      {legacyPayments.length > 0 && (
+        <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-xl flex flex-wrap items-center gap-3">
+          <TriangleAlert className="h-5 w-5 text-amber-400 shrink-0" />
+          <p className="text-xs font-semibold text-amber-300 flex-1 min-w-[220px]">
+            {legacyPayments.length === 1 ? 'תשלום אחד נרשם' : `${legacyPayments.length} תשלומים נרשמו`} אוטומטית לאירועים שסומנו
+            כשולמו לפני שהייתה כרטסת — בתאריך משוער לפי תנאי התשלום ובלי אמצעי תשלום. כדאי לעדכן אותם לפרטים האמיתיים (תאריך,
+            אמצעי, אסמכתא, קבלה). אם אירוע שולם בכמה תשלומים, מקטינים את הסכום לתשלום הראשון ורושמים את השאר בנפרד.
+          </p>
+          <button
+            type="button"
+            onClick={() => setTab('payments')}
+            className="px-3.5 py-2 text-xs font-bold rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-all cursor-pointer"
+          >
+            לעדכון התשלומים
+          </button>
+        </div>
+      )}
+
       {ledger.warnings.length > 0 && (
         <div className="p-4 bg-zinc-900/40 border border-zinc-800 rounded-xl space-y-1">
           {ledger.warnings.map((w) => (
@@ -464,6 +483,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
           ledger={ledger}
           busy={busy}
           onRecordPayment={(orderId) => setPaymentModal({ paymentId: null, focusOrderId: orderId })}
+          onEditPayment={(paymentId) => setPaymentModal({ paymentId, focusOrderId: null })}
           onInvoice={(items) => setInvoiceItems(items)}
         />
       )}

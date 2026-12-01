@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { BookOpenText, FileText, Loader2, TriangleAlert, Wallet } from 'lucide-react'
+import { BookOpenText, Edit2, FileText, Loader2, TriangleAlert, Wallet } from 'lucide-react'
 import Money from '@/components/ledger/Money'
 import PaymentStateBadge from '@/components/ledger/PaymentStateBadge'
 import { formatDate } from '@/utils/dates'
@@ -17,6 +17,8 @@ interface OrderPaymentsPanelProps {
   liveTotal: number
   busy: boolean
   onRecordPayment: () => void
+  /** עריכת תשלום קיים: תאריך, אמצעי, אסמכתא, מספר קבלה, סכום */
+  onEditPayment: (paymentId: string) => void
   onInvoice: () => void
 }
 
@@ -29,6 +31,7 @@ export default function OrderPaymentsPanel({
   liveTotal,
   busy,
   onRecordPayment,
+  onEditPayment,
   onInvoice,
 }: OrderPaymentsPanelProps) {
   if (isDraft && !item) {
@@ -51,6 +54,7 @@ export default function OrderPaymentsPanel({
   }
 
   const unsavedTotal = liveTotal !== item.total
+  const legacyCount = item.payments.filter((p) => p.method === 'legacy').length
 
   return (
     <div className="space-y-4">
@@ -93,32 +97,62 @@ export default function OrderPaymentsPanel({
         </p>
       )}
 
+      {legacyCount > 0 && (
+        <p className="flex items-start gap-2 p-3 bg-zinc-900/40 border border-zinc-800 rounded-xl text-[11px] font-semibold text-zinc-300">
+          <TriangleAlert className="h-4 w-4 shrink-0 text-amber-400" />
+          <span>
+            האירוע סומן כשולם לפני שהייתה כרטסת, ולכן התשלום עליו נרשם אוטומטית — בתאריך משוער ובלי אמצעי תשלום. לחץ על
+            &quot;עדכן פרטים&quot; והזן את התאריך, האמצעי והסכום האמיתיים. אם שולם בכמה תשלומים, הקטן את הסכום לתשלום הראשון,
+            והאירוע ייפתח לרישום התשלום הבא.
+          </span>
+        </p>
+      )}
+
       <div className="space-y-1.5">
         <span className="block text-[11px] font-semibold text-zinc-500">תשלומים על האירוע</span>
         {item.payments.length === 0 ? (
           <p className="text-xs font-semibold text-zinc-600">עדיין לא שויכו תשלומים.</p>
         ) : (
-          item.payments.map((p) => (
-            <div
-              key={p.paymentId}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg border border-zinc-900 bg-black/40 text-xs"
-            >
-              <span className="font-bold text-zinc-200">{formatDate(p.paymentDate)}</span>
-              <span className="font-semibold text-zinc-400">
-                {paymentMethodLabel(p.method)}
-                {p.reference ? ` · ${p.reference}` : ''}
-              </span>
-              <span className="font-semibold text-zinc-400 mr-auto">
-                <Money value={p.amount} className="text-emerald-400 font-bold" />
-                {p.amount !== p.paymentAmount && (
-                  <>
-                    {' '}
-                    מתוך <Money value={p.paymentAmount} />
-                  </>
-                )}
-              </span>
-            </div>
-          ))
+          item.payments.map((p) => {
+            const isLegacy = p.method === 'legacy'
+            return (
+              <div
+                key={p.paymentId}
+                className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg border text-xs ${
+                  isLegacy ? 'border-amber-500/20 bg-amber-500/5' : 'border-zinc-900 bg-black/40'
+                }`}
+              >
+                <span className="font-bold text-zinc-200">{formatDate(p.paymentDate)}</span>
+                <span className="font-semibold text-zinc-400">
+                  {isLegacy ? 'נרשם אוטומטית · פרטים לא הוזנו' : paymentMethodLabel(p.method)}
+                  {p.reference ? ` · ${p.reference}` : ''}
+                </span>
+                <span className="font-semibold text-zinc-400 mr-auto">
+                  <Money value={p.amount} className="text-emerald-400 font-bold" />
+                  {p.amount !== p.paymentAmount && (
+                    <>
+                      {' '}
+                      מתוך <Money value={p.paymentAmount} />
+                    </>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onEditPayment(p.paymentId)}
+                  title="עריכת פרטי התשלום"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 ${
+                    isLegacy
+                      ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20'
+                      : 'text-zinc-400 hover:text-amber-400'
+                  }`}
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                  {isLegacy ? 'עדכן פרטים' : 'ערוך'}
+                </button>
+              </div>
+            )
+          })
         )}
       </div>
 

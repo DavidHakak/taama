@@ -186,7 +186,8 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
   const [businessSettings, setBusinessSettings] = useState<BusinessSettings>(DEFAULT_BUSINESS_SETTINGS)
   const [ledgerRow, setLedgerRow] = useState<LedgerCustomerRow | null>(null)
   const [ledgerVersion, setLedgerVersion] = useState(0)
-  const [paymentModal, setPaymentModal] = useState<{ markPaid: boolean } | null>(null)
+  // markPaid: נפתח מלחיצה על "שולם"; paymentId: עריכת תשלום קיים (למשל השלמת פרטים לתשלום היסטורי)
+  const [paymentModal, setPaymentModal] = useState<{ markPaid: boolean; paymentId?: string | null } | null>(null)
   const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [statusNotice, setStatusNotice] = useState<string | null>(null)
 
@@ -1080,16 +1081,22 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
 
   const handleOrderPaymentSaved = (result: SavedPaymentResult) => {
     setPaymentModal(null)
+    const wasPaid = initialStatus === 'Paid'
     const mine = result.orders.find((o) => o.id === orderId)
     if (mine) {
       setStatus(mine.status)
-      // 'שולם' נועל את האירוע לעריכה, בדיוק כמו סימון ידני
-      if (mine.status === 'Paid') setInitialStatus('Paid')
+      // הסטטוס במסד אחרי התשלום: 'שולם' נועל את האירוע לעריכה בדיוק כמו סימון ידני,
+      // ותשלום שהוקטן מחזיר אותו ל'הושלם' ופותח אותו שוב
+      setInitialStatus(mine.status)
     }
     setStatusNotice(
       mine?.status === 'Paid'
-        ? "התשלום נרשם. האירוע שולם במלואו וסומן 'שולם', ומשימת מעקב התשלום נסגרה."
-        : 'התשלום נרשם בכרטסת.'
+        ? wasPaid
+          ? 'פרטי התשלום עודכנו.'
+          : "התשלום נרשם. האירוע שולם במלואו וסומן 'שולם', ומשימת מעקב התשלום נסגרה."
+        : wasPaid && mine
+          ? "פרטי התשלום עודכנו. נשארה יתרה, ולכן האירוע חזר ל'הושלם' — אפשר לרשום עליו את התשלום הבא."
+          : 'התשלום נרשם בכרטסת.'
     )
     setLedgerVersion((v) => v + 1)
     router.refresh()
@@ -1894,6 +1901,7 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
                     liveTotal={clientCharge}
                     busy={saving}
                     onRecordPayment={() => openPaymentForOrder(false)}
+                    onEditPayment={(paymentId) => setPaymentModal({ markPaid: false, paymentId })}
                     onInvoice={() => setInvoiceOpen(true)}
                   />
                 </div>
@@ -2623,7 +2631,8 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
         <RecordPaymentModal
           isOpen={!!paymentModal}
           ledger={customerLedger}
-          focusOrderId={orderId}
+          paymentId={paymentModal?.paymentId}
+          focusOrderId={paymentModal?.paymentId ? null : orderId}
           onClose={() => setPaymentModal(null)}
           onSaved={handleOrderPaymentSaved}
         />

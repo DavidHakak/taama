@@ -97,7 +97,11 @@ export default function CustomerStatementPage({ params, searchParams }: PageProp
     .filter((i) => i.inBalance && i.remaining > 0)
     .sort((a, b) => a.due.dueDate.localeCompare(b.due.dueDate))
   const recentFrom = addDaysIso(today, -90)
-  const recentPayments = ledger.payments.filter((p) => p.date >= recentFrom).sort((a, b) => b.date.localeCompare(a.date))
+  // תשלומים שנרשמו אוטומטית (תאריך משוער, בלי פרטים) לא מוצגים ללקוח כתשלומים שהתקבלו
+  const recentPayments = ledger.payments
+    .filter((p) => !p.isLegacy && p.date >= recentFrom)
+    .sort((a, b) => b.date.localeCompare(a.date))
+  const legacyIds = new Set(ledger.payments.filter((p) => p.isLegacy).map((p) => p.id))
   const hasVat = ledger.items.some((i) => Number(i.order.vat_rate ?? 0) > 0)
   const businessDetails = [
     settings.businessTaxId ? `${settings.taxStatus === 'licensed' ? 'ע.מ' : 'עוסק פטור'} ${settings.businessTaxId}` : null,
@@ -279,7 +283,9 @@ export default function CustomerStatementPage({ params, searchParams }: PageProp
                   <tr key={r.key} className="border-b border-black/15 break-inside-avoid">
                     <td className="py-2 pl-2 whitespace-nowrap">{formatDate(r.date)}</td>
                     <td className="py-2 pl-2">
-                      <span className="font-semibold">{r.kind === 'order' ? r.description : `תשלום · ${r.description}`}</span>
+                      <span className="font-semibold">
+                        {r.kind === 'order' ? r.description : legacyIds.has(r.refId) ? 'תשלום' : `תשלום · ${r.description}`}
+                      </span>
                     </td>
                     <td className="py-2 pl-2">{r.debit > 0 ? <Amount value={r.debit} /> : ''}</td>
                     <td className="py-2 pl-2">{r.credit > 0 ? <Amount value={r.credit} /> : ''}</td>
@@ -318,7 +324,7 @@ export default function CustomerStatementPage({ params, searchParams }: PageProp
                   {recentPayments.map((p) => (
                     <tr key={p.id} className="border-b border-black/15 break-inside-avoid">
                       <td className="py-2 pl-2">{formatDate(p.date)}</td>
-                      <td className="py-2 pl-2">{p.isLegacy ? 'תשלום' : paymentMethodLabel(p.method)}</td>
+                      <td className="py-2 pl-2">{paymentMethodLabel(p.method)}</td>
                       <td className="py-2 pl-2 font-mono">{p.payment.reference ?? '—'}</td>
                       <td className="py-2">
                         <Amount value={p.amount} />

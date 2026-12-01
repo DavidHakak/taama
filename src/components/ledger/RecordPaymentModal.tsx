@@ -303,6 +303,13 @@ function RecordPaymentDialog({
               </div>
             </div>
 
+            {editing?.isLegacy && (
+              <p className="p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl text-[11px] font-semibold text-amber-300 leading-relaxed">
+                התשלום הזה נרשם אוטומטית כשהכרטסת הופעלה, בתאריך משוער לפי תנאי התשלום. עדכן את התאריך, בחר את אמצעי התשלום
+                האמיתי והוסף אסמכתא ומספר קבלה. אם האירוע שולם בכמה תשלומים — הזן כאן את הראשון, והיתרה תיפתח לרישום התשלום הבא.
+              </p>
+            )}
+
             <div>
               <label className={labelClass}>אמצעי תשלום</label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
