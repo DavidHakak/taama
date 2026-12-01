@@ -263,12 +263,12 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
               {CUSTOMER_TYPE_LABELS[row.customer_type]}
               {row.company_number && <span className="font-mono text-zinc-500">· ח.פ {row.company_number}</span>}
             </span>
-            <a href={`tel:${row.phone}`} dir="ltr" className="inline-flex items-center gap-1 font-mono hover:text-sky-300">
+            <a href={`tel:${row.phone}`} dir="ltr" className="inline-flex items-center gap-1 font-mono hover:text-white">
               <Phone className="h-3.5 w-3.5 text-zinc-500" />
               {row.phone}
             </a>
             {row.email && (
-              <a href={`mailto:${row.email}`} className="inline-flex items-center gap-1 hover:text-sky-300">
+              <a href={`mailto:${row.email}`} className="inline-flex items-center gap-1 hover:text-white">
                 <Mail className="h-3.5 w-3.5 text-zinc-500" />
                 {row.email}
               </a>
@@ -277,7 +277,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
           <div className="flex flex-wrap items-center gap-2">
             <span
               title={describePaymentTerms(row.payment_terms)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold border bg-sky-500/15 text-sky-300 border-sky-500/40"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold border bg-zinc-800 text-zinc-100 border-zinc-600"
             >
               <Hourglass className="h-3 w-3" />
               תנאי תשלום: {formatPaymentTerms(row.payment_terms)}
@@ -358,9 +358,9 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
       )}
 
       {summary.unallocatedCredit > 0 && (
-        <div className="p-4 bg-sky-500/10 border border-sky-500/30 rounded-xl flex flex-wrap items-center gap-3">
-          <Sparkles className="h-5 w-5 text-sky-300 shrink-0" />
-          <p className="text-xs font-semibold text-sky-100 flex-1 min-w-[200px]">
+        <div className="p-4 bg-zinc-900 border border-zinc-700 rounded-xl flex flex-wrap items-center gap-3">
+          <Sparkles className="h-5 w-5 text-zinc-200 shrink-0" />
+          <p className="text-xs font-semibold text-zinc-100 flex-1 min-w-[200px]">
             ללקוח זכות של <Money value={summary.unallocatedCredit} /> מתשלומים שלא שויכו לאירוע.
             {creditPlan.length === 0 && ' אין כרגע חוב פתוח לקזז מולה — אפשר לקזז אותה כשיהיה אירוע חדש.'}
           </p>
@@ -378,9 +378,9 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
       )}
 
       {legacyPayments.length > 0 && (
-        <div className="p-4 bg-sky-500/10 border border-sky-500/30 rounded-xl flex flex-wrap items-center gap-3">
-          <TriangleAlert className="h-5 w-5 text-sky-300 shrink-0" />
-          <p className="text-xs font-semibold text-sky-100 flex-1 min-w-[220px]">
+        <div className="p-4 bg-zinc-900 border border-zinc-700 rounded-xl flex flex-wrap items-center gap-3">
+          <TriangleAlert className="h-5 w-5 text-zinc-200 shrink-0" />
+          <p className="text-xs font-semibold text-zinc-100 flex-1 min-w-[220px]">
             {legacyPayments.length === 1 ? 'תשלום אחד נרשם' : `${legacyPayments.length} תשלומים נרשמו`} אוטומטית לאירועים שסומנו
             כשולמו לפני שהייתה כרטסת — בתאריך משוער לפי תנאי התשלום ובלי אמצעי תשלום. כדאי לעדכן אותם לפרטים האמיתיים (תאריך,
             אמצעי, אסמכתא, קבלה). אם אירוע שולם בכמה תשלומים, מקטינים את הסכום לתשלום הראשון ורושמים את השאר בנפרד.
@@ -399,7 +399,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
         <div className="p-4 bg-zinc-900/40 border border-zinc-800 rounded-xl space-y-1">
           {ledger.warnings.map((w) => (
             <p key={w} className="flex items-start gap-2 text-xs font-semibold text-zinc-300">
-              <TriangleAlert className="h-4 w-4 text-sky-300 shrink-0 mt-px" />
+              <TriangleAlert className="h-4 w-4 text-zinc-200 shrink-0 mt-px" />
               {w}
             </p>
           ))}
@@ -413,7 +413,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
           sub={summary.openItemsCount > 0 ? `${summary.openItemsCount} אירועים פתוחים` : 'אין אירועים פתוחים'}
         >
           {summary.netBalance < 0 ? (
-            <span className="text-emerald-400">
+            <span className="text-zinc-100">
               זכות <Money value={-summary.netBalance} />
             </span>
           ) : (
@@ -438,7 +438,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
             </>
           }
         >
-          <Money value={summary.paidTotal} className="text-emerald-400" />
+          <Money value={summary.paidTotal} className="text-zinc-100" />
         </StatCard>
         <StatCard
           label="אירועים עתידיים"

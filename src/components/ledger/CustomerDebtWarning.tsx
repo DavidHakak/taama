@@ -55,8 +55,8 @@ export default function CustomerDebtWarning({
         </div>
       )}
       {overLimit && limit !== null && (
-        <div className="flex items-start gap-2 p-3 bg-sky-500/15 border border-sky-500/40 rounded-xl text-xs font-semibold text-sky-100">
-          <ShieldAlert className="h-4 w-4 shrink-0 text-sky-300" />
+        <div className="flex items-start gap-2 p-3 bg-zinc-800 border border-zinc-600 rounded-xl text-xs font-semibold text-zinc-100">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-zinc-200" />
           <span className="flex-1">
             חריגה ממסגרת האשראי (<Money value={limit} whole />): פתוח לתשלום <Money value={exposure} whole /> כולל האירוע הזה.
           </span>

@@ -49,19 +49,19 @@ export default function LedgerPaymentsTab({ ledger, busy, onEdit, onDelete }: Le
                 <tr key={view.id} className="hover:bg-zinc-900/20 transition-colors align-top">
                   <td className="py-3 px-4 font-semibold text-zinc-200 whitespace-nowrap">{formatDate(view.date)}</td>
                   <td className="py-3 px-4">
-                    <Money value={view.amount} className="font-bold text-emerald-400" />
+                    <Money value={view.amount} className="font-bold text-zinc-100" />
                   </td>
                   <td className="py-3 px-4 min-w-[150px]">
                     <span className="block font-semibold text-zinc-200">{paymentMethodLabel(view.method)}</span>
                     {details.length > 0 && <span className="block text-[11px] font-semibold text-zinc-500">{details.join(' · ')}</span>}
                     <div className="flex flex-wrap gap-1 mt-1">
                       {view.isLegacy && (
-                        <span className={`${smallBadge} bg-sky-500/15 text-sky-300 border-sky-500/40`}>
+                        <span className={`${smallBadge} bg-zinc-800 text-zinc-100 border-zinc-600`}>
                           נרשם אוטומטית · לעדכן פרטים
                         </span>
                       )}
                       {view.isPendingCheck && (
-                        <span className={`${smallBadge} bg-blue-500/10 text-blue-400 border-blue-500/20`}>צ&apos;ק שטרם נפרע</span>
+                        <span className={`${smallBadge} bg-zinc-800 text-zinc-200 border-zinc-600`}>צ&apos;ק שטרם נפרע</span>
                       )}
                     </div>
                     {p.notes && <span className="block text-[11px] text-zinc-500 mt-1 max-w-xs">{p.notes}</span>}
@@ -70,7 +70,7 @@ export default function LedgerPaymentsTab({ ledger, busy, onEdit, onDelete }: Le
                     {p.receipt_number ? (
                       <span className="font-mono font-semibold text-zinc-200">{p.receipt_number}</span>
                     ) : view.missingReceipt ? (
-                      <span className={`${smallBadge} bg-sky-500/15 text-sky-300 border-sky-500/40`}>חסרה קבלה</span>
+                      <span className={`${smallBadge} bg-zinc-800 text-zinc-100 border-zinc-600`}>חסרה קבלה</span>
                     ) : (
                       <span className="text-zinc-600">—</span>
                     )}
@@ -93,7 +93,7 @@ export default function LedgerPaymentsTab({ ledger, busy, onEdit, onDelete }: Le
                   </td>
                   <td className="py-3 px-4">
                     {view.unallocated > 0 ? (
-                      <Money value={view.unallocated} className="font-bold text-sky-300" />
+                      <Money value={view.unallocated} className="font-bold text-zinc-200" />
                     ) : (
                       <span className="text-zinc-600">—</span>
                     )}
@@ -105,7 +105,7 @@ export default function LedgerPaymentsTab({ ledger, busy, onEdit, onDelete }: Le
                         disabled={busy}
                         onClick={() => onEdit(view.id)}
                         title="ערוך תשלום"
-                        className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-sky-300 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                        className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded-lg transition-all cursor-pointer disabled:opacity-50"
                       >
                         <Edit2 className="h-4 w-4" />
                       </button>

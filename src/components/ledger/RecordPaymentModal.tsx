@@ -305,7 +305,7 @@ function RecordPaymentDialog({
             </div>
 
             {editing?.isLegacy && (
-              <p className="p-3 bg-sky-500/10 border border-sky-500/30 rounded-xl text-[11px] font-semibold text-sky-100 leading-relaxed">
+              <p className="p-3 bg-zinc-900 border border-zinc-700 rounded-xl text-[11px] font-semibold text-zinc-100 leading-relaxed">
                 התשלום הזה נרשם אוטומטית כשהכרטסת הופעלה, בתאריך משוער לפי תנאי התשלום. עדכן את התאריך, בחר את אמצעי התשלום
                 האמיתי והוסף אסמכתא ומספר קבלה. אם האירוע שולם בכמה תשלומים — הזן כאן את הראשון, והיתרה תיפתח לרישום התשלום הבא.
               </p>
@@ -414,7 +414,7 @@ function RecordPaymentDialog({
                     type="button"
                     disabled={submitting || openItems.length === 0}
                     onClick={resetAuto}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold rounded-lg border border-zinc-800 text-zinc-300 hover:text-sky-300 hover:border-zinc-500 transition-all cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold rounded-lg border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-500 transition-all cursor-pointer disabled:opacity-50"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     חלק אוטומטית
@@ -466,7 +466,7 @@ function RecordPaymentDialog({
               {leftover > 0 && (
                 <>
                   {' '}
-                  · יישאר כזכות <Money value={leftover} className="text-sky-300" />
+                  · יישאר כזכות <Money value={leftover} className="text-zinc-200" />
                 </>
               )}
               {leftover < 0 && (

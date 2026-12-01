@@ -23,8 +23,8 @@ function Balance({ value }: { value: number }) {
   if (value < 0) {
     return (
       <span className="inline-flex items-center gap-1">
-        <Money value={-value} className="text-emerald-400 font-bold" />
-        <span className="text-[11px] font-bold text-emerald-500">זכות</span>
+        <Money value={-value} className="text-zinc-100 font-bold" />
+        <span className="text-[11px] font-bold text-zinc-400">זכות</span>
       </span>
     )
   }
@@ -118,7 +118,7 @@ export default function LedgerRowsTab({ ledger, range, onRangeChange }: LedgerRo
                 <Fragment key={row.key}>
                   {index === firstFutureIndex && (
                     <tr>
-                      <td colSpan={6} className="py-2 px-4 bg-blue-500/5 text-[11px] font-bold text-blue-400">
+                      <td colSpan={6} className="py-2 px-4 bg-zinc-900 text-xs font-bold text-zinc-400">
                         אירועים עתידיים — עוד לא התקיימו
                       </td>
                     </tr>
@@ -133,7 +133,7 @@ export default function LedgerRowsTab({ ledger, range, onRangeChange }: LedgerRo
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-bold text-zinc-300">
-                          <ArrowDownLeft className="h-3.5 w-3.5 text-emerald-400" />
+                          <ArrowDownLeft className="h-3.5 w-3.5 text-zinc-100" />
                           תשלום
                         </span>
                       )}
@@ -144,7 +144,7 @@ export default function LedgerRowsTab({ ledger, range, onRangeChange }: LedgerRo
                     </td>
                     <td className="py-3 px-4">{row.debit > 0 ? <Money value={row.debit} /> : <span className="text-zinc-700">—</span>}</td>
                     <td className="py-3 px-4">
-                      {row.credit > 0 ? <Money value={row.credit} className="text-emerald-400" /> : <span className="text-zinc-700">—</span>}
+                      {row.credit > 0 ? <Money value={row.credit} className="text-zinc-100" /> : <span className="text-zinc-700">—</span>}
                     </td>
                     <td className="py-3 px-4">
                       <Balance value={row.balance} />
@@ -170,7 +170,7 @@ export default function LedgerRowsTab({ ledger, range, onRangeChange }: LedgerRo
                     <Money value={debitSum} className="font-bold" />
                   </td>
                   <td className="py-3.5 px-4">
-                    <Money value={creditSum} className="font-bold text-emerald-400" />
+                    <Money value={creditSum} className="font-bold text-zinc-100" />
                   </td>
                   <td className="py-3.5 px-4">
                     <Balance value={ledger.closingBalance} />

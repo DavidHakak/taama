@@ -137,12 +137,12 @@ export default function ReceivablesReport() {
   const eventRow = ({ ledger, item }: { ledger: CustomerLedger; item: LedgerItem }) => (
     <tr key={item.id} className={`hover:bg-zinc-900/20 transition-colors ${item.isFuture && item.state !== 'overdue' ? 'opacity-70' : ''}`}>
       <td className="py-3 px-4">
-        <Link href={`/customers/${ledger.customer.id}`} className="font-bold text-zinc-100 hover:text-sky-300 transition-colors">
+        <Link href={`/customers/${ledger.customer.id}`} className="font-bold text-zinc-100 hover:text-white transition-colors">
           {ledger.customer.name}
         </Link>
       </td>
       <td className="py-3 px-4 min-w-[160px]">
-        <Link href={`/orders/${item.id}`} className="block font-semibold text-zinc-200 hover:text-sky-300 transition-colors">
+        <Link href={`/orders/${item.id}`} className="block font-semibold text-zinc-200 hover:text-white transition-colors">
           {item.name}
         </Link>
         <span className="block text-xs text-zinc-500">{formatDate(item.eventDate)}</span>
@@ -268,11 +268,11 @@ export default function ReceivablesReport() {
                       return (
                         <tr key={l.customer.id} className="hover:bg-zinc-900/20 transition-colors">
                           <td className="py-3 px-4 font-bold text-zinc-100">
-                            <Link href={`/customers/${l.customer.id}`} className="hover:text-sky-300 transition-colors">
+                            <Link href={`/customers/${l.customer.id}`} className="hover:text-white transition-colors">
                               {l.customer.name}
                             </Link>
                             {s.unallocatedCredit > 0 && (
-                              <span className="block text-[11px] font-semibold text-sky-300">
+                              <span className="block text-[11px] font-semibold text-zinc-200">
                                 זכות לא משויכת <Money value={s.unallocatedCredit} />
                               </span>
                             )}
@@ -295,7 +295,7 @@ export default function ReceivablesReport() {
                             <Link
                               href={`/customers/${l.customer.id}`}
                               title="לכרטסת"
-                              className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-sky-300 rounded-lg transition-all"
+                              className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded-lg transition-all"
                             >
                               <ChevronLeft className="h-4 w-4" />
                             </Link>
@@ -429,7 +429,7 @@ export default function ReceivablesReport() {
               )}
               {todo.missingInvoice.length > 0 && (
                 <section className="bg-zinc-950 border border-zinc-900 rounded-2xl p-4 space-y-2">
-                  <h2 className="text-sm font-bold text-sky-300">אירועים שעוד לא הוזנה להם חשבונית ({todo.missingInvoice.length})</h2>
+                  <h2 className="text-sm font-bold text-zinc-200">אירועים שעוד לא הוזנה להם חשבונית ({todo.missingInvoice.length})</h2>
                   {todo.missingInvoice.map(({ ledger, item }) => (
                     <Link
                       key={item.id}
@@ -447,7 +447,7 @@ export default function ReceivablesReport() {
               )}
               {todo.passedConfirmed.length > 0 && (
                 <section className="bg-zinc-950 border border-zinc-900 rounded-2xl p-4 space-y-2">
-                  <h2 className="text-sm font-bold text-sky-300">אירועים שעברו ועדיין במצב &apos;מאושר&apos; ({todo.passedConfirmed.length})</h2>
+                  <h2 className="text-sm font-bold text-zinc-200">אירועים שעברו ועדיין במצב &apos;מאושר&apos; ({todo.passedConfirmed.length})</h2>
                   {todo.passedConfirmed.map(({ ledger, item }) => (
                     <Link
                       key={item.id}
@@ -465,7 +465,7 @@ export default function ReceivablesReport() {
               )}
               {todo.missingReceipt.length > 0 && (
                 <section className="bg-zinc-950 border border-zinc-900 rounded-2xl p-4 space-y-2">
-                  <h2 className="text-sm font-bold text-sky-300">תשלומים בלי מספר קבלה ({todo.missingReceipt.length})</h2>
+                  <h2 className="text-sm font-bold text-zinc-200">תשלומים בלי מספר קבלה ({todo.missingReceipt.length})</h2>
                   {todo.missingReceipt.map(({ ledger, payment }) => (
                     <Link
                       key={payment.id}

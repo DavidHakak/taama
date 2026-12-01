@@ -325,7 +325,7 @@ export default function PaymentsJournal() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-zinc-950 border border-zinc-900 rounded-2xl p-4">
               <span className="block text-xs font-semibold text-zinc-500 mb-1.5">סה&quot;כ התקבל</span>
-              <Money value={total} className="text-xl font-black text-emerald-400" />
+              <Money value={total} className="text-xl font-black text-zinc-100" />
               <span className="block text-[11px] font-semibold text-zinc-500 mt-1">{entries.length} תשלומים</span>
             </div>
             {methodTotals.map(([method, t]) => (
@@ -366,12 +366,12 @@ export default function PaymentsJournal() {
                       <tr key={view.id} className="hover:bg-zinc-900/20 transition-colors align-top">
                         <td className="py-3 px-4 font-semibold text-zinc-200 whitespace-nowrap">{formatDate(view.date)}</td>
                         <td className="py-3 px-4">
-                          <Link href={`/customers/${ledger.customer.id}`} className="font-bold text-zinc-100 hover:text-sky-300 transition-colors">
+                          <Link href={`/customers/${ledger.customer.id}`} className="font-bold text-zinc-100 hover:text-white transition-colors">
                             {ledger.customer.name}
                           </Link>
                         </td>
                         <td className="py-3 px-4">
-                          <Money value={view.amount} className="font-bold text-emerald-400" />
+                          <Money value={view.amount} className="font-bold text-zinc-100" />
                         </td>
                         <td className="py-3 px-4">
                           <span className="block font-semibold text-zinc-200">{paymentMethodLabel(view.method)}</span>
@@ -382,7 +382,7 @@ export default function PaymentsJournal() {
                           {p.receipt_number ? (
                             <span className="font-mono text-zinc-200">{p.receipt_number}</span>
                           ) : view.missingReceipt ? (
-                            <span className="text-[11px] font-bold text-sky-300">חסרה קבלה</span>
+                            <span className="text-[11px] font-bold text-zinc-200">חסרה קבלה</span>
                           ) : (
                             <span className="text-zinc-600">—</span>
                           )}
@@ -405,8 +405,8 @@ export default function PaymentsJournal() {
                                         title={item.order.invoice_number ? 'עריכה או הסרה של החשבונית' : 'הזנת חשבונית לאירוע'}
                                         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 ${
                                           item.order.invoice_number
-                                            ? 'border-zinc-800 text-zinc-300 hover:text-sky-300 hover:border-zinc-500'
-                                            : 'border-dashed border-zinc-800 text-zinc-500 hover:text-sky-300 hover:border-zinc-500'
+                                            ? 'border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-500'
+                                            : 'border-dashed border-zinc-800 text-zinc-500 hover:text-white hover:border-zinc-500'
                                         }`}
                                       >
                                         <FileText className="h-3 w-3" />
@@ -428,7 +428,7 @@ export default function PaymentsJournal() {
                               disabled={busy}
                               onClick={() => setEditing({ customerId: ledger.customer.id, paymentId: view.id })}
                               title="ערוך את פרטי התשלום"
-                              className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-sky-300 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                              className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded-lg transition-all cursor-pointer disabled:opacity-50"
                             >
                               <Edit2 className="h-4 w-4" />
                             </button>

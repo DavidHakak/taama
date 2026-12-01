@@ -52,7 +52,7 @@ export default function CollectionsCard() {
       href="/reports/receivables"
       className="group flex flex-wrap items-center gap-x-8 gap-y-3 bg-zinc-950 border border-zinc-900 hover:border-zinc-800 rounded-2xl p-5 shadow-xl text-right transition-all"
     >
-      <span className="flex items-center gap-2 text-sm font-bold text-sky-300">
+      <span className="flex items-center gap-2 text-sm font-bold text-zinc-200">
         <HandCoins className="h-5 w-5" />
         גבייה
       </span>

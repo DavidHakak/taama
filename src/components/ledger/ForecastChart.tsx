@@ -4,10 +4,12 @@ import { useState } from 'react'
 import { formatMoney } from '@/utils/money'
 import type { ForecastBucket } from '@/utils/ledger'
 
-// שתי סדרות, נבדקו בבודק הפלטות של dataviz מול רקע zinc-950 (ניגודיות, עיוורון צבעים)
+// שתי סדרות בגווני אפור רגועים, נבדלות בבהירות (נבדקו בבודק הפלטות של dataviz מול
+// רקע zinc-950: מדרג בהירות ברור וניגודיות מספיקה). המקרא, החלון בריחוף והטבלה נושאים
+// את הזיהוי, כך שהוא לא נשען על הצבע לבדו
 const SERIES = {
-  open: { label: 'יתרות לפי מועד התשלום', color: '#338ced' },
-  checks: { label: "צ'קים לפירעון", color: '#e76624' },
+  open: { label: 'יתרות לפי מועד התשלום', color: '#d4d4d8' },
+  checks: { label: "צ'קים לפירעון", color: '#71717a' },
 } as const
 
 const BAR_AREA = 160 // px

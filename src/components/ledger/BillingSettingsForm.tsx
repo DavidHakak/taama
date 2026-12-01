@@ -175,7 +175,7 @@ export default function BillingSettingsForm() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <section className="bg-zinc-950 border border-zinc-900 rounded-2xl p-6 space-y-5">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-sky-300">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-200">
             <Percent className="h-4 w-4" />
             סטטוס עוסק ומע&quot;מ
           </h2>
@@ -240,7 +240,7 @@ export default function BillingSettingsForm() {
         </section>
 
         <section className="bg-zinc-950 border border-zinc-900 rounded-2xl p-6 space-y-5">
-          <h2 className="text-sm font-bold text-sky-300">פרטי העסק לדף החשבון</h2>
+          <h2 className="text-sm font-bold text-zinc-200">פרטי העסק לדף החשבון</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={labelClass}>שם העסק</label>

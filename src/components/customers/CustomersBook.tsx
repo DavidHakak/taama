@@ -342,7 +342,7 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
                       <tr className="hover:bg-zinc-900/20 transition-colors">
                         <td className="py-4 px-6">
                           {showOrders ? (
-                            <Link href={`/customers/${c.id}`} className="block font-bold text-zinc-100 hover:text-sky-300 transition-colors">
+                            <Link href={`/customers/${c.id}`} className="block font-bold text-zinc-100 hover:text-white hover:underline underline-offset-4 transition-colors">
                               {c.name}
                             </Link>
                           ) : (
@@ -401,7 +401,7 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
                             {ledger && (ledger.items.length > 0 || ledger.payments.length > 0) ? (
                               <Link href={`/customers/${c.id}`} className="block hover:opacity-80">
                                 {ledger.summary.netBalance < 0 ? (
-                                  <span className="text-xs font-bold text-emerald-400">
+                                  <span className="text-xs font-bold text-zinc-300">
                                     זכות <Money value={-ledger.summary.netBalance} />
                                   </span>
                                 ) : (

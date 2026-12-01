@@ -1342,8 +1342,8 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
               )}
               {orderItem && (
                 <span className="block text-[11px] font-semibold text-zinc-500">
-                  שולם <Money value={orderItem.paid} className="text-emerald-400" /> · נותר{' '}
-                  <Money value={orderItem.remaining} className={orderItem.state === 'overdue' ? 'text-red-400' : 'text-zinc-300'} />
+                  שולם <Money value={orderItem.paid} className="text-zinc-200" /> · נותר{' '}
+                  <Money value={orderItem.remaining} className={orderItem.state === 'overdue' ? 'text-red-300' : 'text-zinc-200'} />
                 </span>
               )}
             </div>
@@ -1594,9 +1594,9 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
               )}
 
               {statusNotice && (
-                <div className="mt-3 p-3 bg-emerald-500/5 border border-emerald-500/20 rounded-xl flex items-center gap-2.5">
-                  <Check className="h-4 w-4 text-emerald-400 shrink-0" />
-                  <p className="text-[11px] font-bold text-emerald-400 leading-snug">{statusNotice}</p>
+                <div className="mt-3 p-3 bg-zinc-900 border border-zinc-700 rounded-xl flex items-center gap-2.5">
+                  <Check className="h-4 w-4 text-zinc-300 shrink-0" />
+                  <p className="text-xs font-bold text-zinc-100 leading-snug">{statusNotice}</p>
                 </div>
               )}
 
@@ -1659,7 +1659,7 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
                           type="button"
                           disabled={saving || !dueInfo}
                           onClick={() => dueInfo && setPaymentDueOverride(dueInfo.dueDate)}
-                          className="text-xs font-bold text-sky-300 hover:text-sky-200 underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
+                          className="text-xs font-bold text-zinc-100 hover:text-white underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           קבע תאריך ידני
                         </button>
@@ -1872,7 +1872,7 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
                     <span className="text-[11px] font-bold text-zinc-400">
                       {orderItem.remaining > 0 ? (
                         <>
-                          נותר <Money value={orderItem.remaining} className={orderItem.state === 'overdue' ? 'text-red-400' : ''} />
+                          נותר <Money value={orderItem.remaining} className={orderItem.state === 'overdue' ? 'text-red-300' : 'text-zinc-200'} />
                         </>
                       ) : (
                         'שולם במלואו'
