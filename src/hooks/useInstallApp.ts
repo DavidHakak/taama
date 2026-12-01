@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useState, useSyncExternalStore } from 'react'
+import { detectIOS, detectStandalone } from '@/utils/app-platform'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -14,6 +15,8 @@ type InstallState = {
   installed: boolean
   isIOS: boolean
   isStandalone: boolean
+  /** The visitor said so, or their account already opened the app on some device. */
+  knownInstalled: boolean
 }
 
 // Chrome fires `beforeinstallprompt` once — usually before React has mounted —
@@ -25,16 +28,18 @@ let appInstalled = false
 
 const listeners = new Set<() => void>()
 
-const detectIOS = () => {
-  const ua = window.navigator.userAgent.toLowerCase()
-  // iPadOS 13+ reports itself as a Mac, so we also look for a touch screen.
-  const iPadOS = /macintosh/.test(ua) && navigator.maxTouchPoints > 1
-  return /iphone|ipad|ipod/.test(ua) || iPadOS
-}
+// Safari can't tell whether the site sits on the home screen: the installed
+// app keeps its own storage, apart from Safari's. So on iOS we remember it here
+// once the visitor tells us, or once their account is seen opening the app.
+const KNOWN_INSTALLED_KEY = 'taama-app-installed'
 
-const detectStandalone = () =>
-  window.matchMedia('(display-mode: standalone)').matches ||
-  (window.navigator as unknown as { standalone?: boolean }).standalone === true
+const readKnownInstalled = () => {
+  try {
+    return window.localStorage.getItem(KNOWN_INSTALLED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 // Nothing is installable while rendering on the server.
 const SERVER_STATE: InstallState = {
@@ -42,6 +47,7 @@ const SERVER_STATE: InstallState = {
   installed: false,
   isIOS: false,
   isStandalone: true,
+  knownInstalled: false,
 }
 
 let state: InstallState = SERVER_STATE
@@ -52,8 +58,19 @@ const refresh = () => {
     installed: appInstalled,
     isIOS: detectIOS(),
     isStandalone: detectStandalone(),
+    knownInstalled: readKnownInstalled(),
   }
   listeners.forEach((listener) => listener())
+}
+
+/** Stops offering the app on this browser for good. */
+export function markAppInstalled() {
+  try {
+    window.localStorage.setItem(KNOWN_INSTALLED_KEY, '1')
+  } catch {
+    /* private mode — the offer will come back on the next visit */
+  }
+  refresh()
 }
 
 if (typeof window !== 'undefined') {
@@ -82,7 +99,7 @@ const subscribe = (listener: () => void) => {
 }
 
 export function useInstallApp() {
-  const { hasNativePrompt, installed, isIOS, isStandalone } = useSyncExternalStore(
+  const { hasNativePrompt, installed, isIOS, isStandalone, knownInstalled } = useSyncExternalStore(
     subscribe,
     () => state,
     () => SERVER_STATE
@@ -110,8 +127,12 @@ export function useInstallApp() {
     }
   }, [isIOS])
 
-  // iOS has no programmatic prompt, so there we offer manual instructions.
-  const canInstall = !isStandalone && !installed && (hasNativePrompt || isIOS)
+  // Chrome and Edge only fire the native prompt while the app is *not*
+  // installed on this device, so that signal is trusted as is. iOS has no
+  // programmatic prompt (we offer manual steps) and no way to tell, so there
+  // we rely on what we were told.
+  const canInstall =
+    !isStandalone && !installed && (hasNativePrompt || (isIOS && !knownInstalled))
 
   return { canInstall, hasNativePrompt, isIOS, isStandalone, installed, installing, promptInstall }
 }

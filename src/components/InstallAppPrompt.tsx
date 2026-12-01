@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { Download, X, Loader2, Share, PlusSquare, BellRing, Zap, Heart } from 'lucide-react'
-import { useInstallApp } from '@/hooks/useInstallApp'
+import { markAppInstalled, useInstallApp } from '@/hooks/useInstallApp'
 
 const SNOOZE_KEY = 'taama-install-snooze-until'
 // How long the popup stays away after the visitor waves it off. Kept short on
@@ -31,13 +31,24 @@ const snooze = () => {
   }
 }
 
-export default function InstallAppPrompt() {
+export default function InstallAppPrompt({
+  accountHasApp = false,
+}: {
+  /** The logged-in visitor already opened the installed app on some device. */
+  accountHasApp?: boolean
+}) {
   const pathname = usePathname()
   const { canInstall, isIOS, installing, promptInstall } = useInstallApp()
   const [open, setOpen] = useState(false)
   const [showIOSSteps, setShowIOSSteps] = useState(false)
 
   const muted = MUTED_PATHS.some((p) => pathname?.startsWith(p))
+
+  // Safari can't see the home-screen app, but the account can. Remembered on
+  // this browser, so it holds after logout too.
+  useEffect(() => {
+    if (accountHasApp) markAppInstalled()
+  }, [accountHasApp])
 
   // Re-offer on every page the visitor lands on, unless they snoozed it.
   useEffect(() => {
@@ -49,6 +60,12 @@ export default function InstallAppPrompt() {
 
   const dismiss = useCallback(() => {
     snooze()
+    setShowIOSSteps(false)
+    setOpen(false)
+  }, [])
+
+  const confirmInstalled = useCallback(() => {
+    markAppInstalled()
     setShowIOSSteps(false)
     setOpen(false)
   }, [])
@@ -175,6 +192,17 @@ export default function InstallAppPrompt() {
             >
               {showIOSSteps ? 'הבנתי, תודה' : 'אולי בפעם הבאה'}
             </button>
+
+            {/* iOS can't tell us the app is on the home screen — let them say so */}
+            {isIOS && (
+              <button
+                onClick={confirmInstalled}
+                disabled={installing}
+                className="w-full py-1 text-[11px] font-semibold text-zinc-500 underline underline-offset-4 hover:text-zinc-300 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                כבר התקנתי את האפליקציה
+              </button>
+            )}
           </div>
         </div>
       </div>

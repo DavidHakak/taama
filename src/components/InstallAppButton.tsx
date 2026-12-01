@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { Download, Loader2, Share, PlusSquare, X } from 'lucide-react'
-import { useInstallApp } from '@/hooks/useInstallApp'
+import { markAppInstalled, useInstallApp } from '@/hooks/useInstallApp'
 
 /**
  * "Download the app" action for navigation bars. Renders nothing once the app
@@ -90,6 +90,16 @@ export default function InstallAppButton({
               className="w-full py-2.5 bg-gradient-to-r from-yellow-600 to-amber-500 text-pure-white font-bold rounded-xl text-sm cursor-pointer"
             >
               הבנתי, תודה
+            </button>
+            <button
+              onClick={() => {
+                setShowIOSSteps(false)
+                markAppInstalled()
+                onDone?.()
+              }}
+              className="w-full mt-2 py-1 text-[11px] font-semibold text-zinc-500 underline underline-offset-4 hover:text-zinc-300 transition-all cursor-pointer"
+            >
+              כבר התקנתי את האפליקציה
             </button>
           </div>
         </div>

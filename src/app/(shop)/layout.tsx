@@ -1,7 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { db } from '@/db'
-import { shopPromotions, profiles } from '@/db/schema'
+import { shopPromotions, profiles, appInstalls } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { CartProvider } from '@/components/cart-context'
 import ShopHeaderAndSidebar from '@/components/shop-header-and-sidebar'
@@ -35,6 +35,8 @@ export default async function ShopLayout({
 
   // Server-side check if current user is an admin
   let isAdmin = false
+  // Did this account already open the installed app on any device?
+  let accountHasApp = false
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
@@ -47,6 +49,13 @@ export default async function ShopLayout({
       if (profile?.is_admin) {
         isAdmin = true
       }
+
+      const [install] = await db
+        .select({ deviceId: appInstalls.device_id })
+        .from(appInstalls)
+        .where(eq(appInstalls.user_id, user.id))
+        .limit(1)
+      accountHasApp = !!install
     }
   } catch (e) {
     console.error('Error checking admin status in shop layout:', e)
@@ -59,7 +68,7 @@ export default async function ShopLayout({
         <ShopHeaderAndSidebar />
 
         {/* "Install the app" popup — offered on every visit until installed */}
-        <InstallAppPrompt />
+        <InstallAppPrompt accountHasApp={accountHasApp} />
 
         {/* Main Content Area */}
         <main className="flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8">

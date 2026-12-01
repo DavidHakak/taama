@@ -334,6 +334,18 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
   last_success_at: timestamp('last_success_at', { withTimezone: true }),
 })
 
+// מכשירים שפתחו את המערכת כאפליקציה מותקנת (שורה לכל מכשיר, כולל אורחים).
+// device_id נוצר במכשיר עצמו ונשמר באחסון של האפליקציה המותקנת.
+export const appInstalls = pgTable('app_installs', {
+  device_id: uuid('device_id').primaryKey(),
+  // null = אורח שלא התחבר באפליקציה; נשמר גם אחרי התנתקות
+  user_id: uuid('user_id').references(() => profiles.id, { onDelete: 'set null' }),
+  platform: text('platform').notNull(), // 'ios' | 'android' | 'desktop'
+  user_agent: text('user_agent'),
+  first_seen_at: timestamp('first_seen_at', { withTimezone: true }).defaultNow().notNull(),
+  last_seen_at: timestamp('last_seen_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
 // כיבוי/הדלקה של סוג התראה מסוים עבור משתמש מסוים.
 // שורה קיימת רק כשהמשתמש שינה את ברירת המחדל — היעדר שורה = מקבל.
 export const notificationPreferences = pgTable(
