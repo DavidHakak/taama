@@ -63,8 +63,8 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
             onClick={() => setFilter(opt.value)}
             className={`px-4 py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
               filter === opt.value
-                ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                ? 'bg-zinc-100 text-zinc-950 border-zinc-100 shadow-sm'
+                : 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white'
             }`}
           >
             {opt.label}
@@ -72,7 +72,7 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
         ))}
 
         {selectedItems.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 sm:mr-auto px-3 py-1.5 bg-amber-500/5 border border-amber-500/20 rounded-xl">
+          <div className="flex flex-wrap items-center gap-2 sm:mr-auto px-3 py-1.5 bg-sky-500/10 border border-sky-500/30 rounded-xl">
             <span className="text-xs font-bold text-zinc-300">
               נבחרו {selectedItems.length} · <Money value={selectedTotal} />
             </span>
@@ -80,7 +80,7 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
               type="button"
               disabled={busy}
               onClick={() => onInvoice(selectedItems)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold rounded-lg bg-zinc-100 text-zinc-950 border border-zinc-100 hover:bg-white transition-all cursor-pointer disabled:opacity-50"
             >
               <FileText className="h-3.5 w-3.5" />
               סמן חשבונית
@@ -107,7 +107,7 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
                     aria-label="בחר את כל האירועים המוצגים"
                     checked={allVisibleSelected}
                     onChange={toggleAll}
-                    className="h-4 w-4 accent-amber-500 cursor-pointer"
+                    className="h-4 w-4 accent-sky-500 cursor-pointer"
                   />
                 </th>
                 <th className="py-3.5 px-3">אירוע</th>
@@ -125,27 +125,27 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
                 const isExpanded = expanded === item.id
                 return (
                   <Fragment key={item.id}>
-                    <tr className={`hover:bg-zinc-900/20 transition-colors ${selected.has(item.id) ? 'bg-amber-500/[0.03]' : ''}`}>
+                    <tr className={`hover:bg-zinc-900/20 transition-colors ${selected.has(item.id) ? 'bg-sky-500/[0.06]' : ''}`}>
                       <td className="py-3 px-3">
                         <input
                           type="checkbox"
                           aria-label={`בחר את ${item.name}`}
                           checked={selected.has(item.id)}
                           onChange={() => toggle(item.id)}
-                          className="h-4 w-4 accent-amber-500 cursor-pointer"
+                          className="h-4 w-4 accent-sky-500 cursor-pointer"
                         />
                       </td>
                       <td className="py-3 px-3 min-w-[170px]">
-                        <Link href={`/orders/${item.id}`} className="block font-bold text-zinc-100 hover:text-amber-400 transition-colors">
+                        <Link href={`/orders/${item.id}`} className="block font-bold text-zinc-100 hover:text-sky-300 transition-colors">
                           {item.name}
                         </Link>
                         <span className="block text-xs font-semibold text-zinc-500">{formatDate(item.eventDate)}</span>
                         <div className="flex flex-wrap gap-1 mt-1">
                           {item.passedConfirmed && (
-                            <span className={`${smallBadge} bg-amber-500/10 text-amber-400 border-amber-500/20`}>עבר ועדיין &apos;מאושר&apos;</span>
+                            <span className={`${smallBadge} bg-sky-500/15 text-sky-300 border-sky-500/40`}>עבר ועדיין &apos;מאושר&apos;</span>
                           )}
                           {item.missingInvoice && (
-                            <span className={`${smallBadge} bg-amber-500/10 text-amber-400 border-amber-500/20`}>חסרה חשבונית</span>
+                            <span className={`${smallBadge} bg-sky-500/15 text-sky-300 border-sky-500/40`}>חסרה חשבונית</span>
                           )}
                           {item.overAllocated > 0 && (
                             <span className={`${smallBadge} bg-red-500/10 text-red-400 border-red-500/20`}>
@@ -196,7 +196,7 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
                               disabled={busy}
                               onClick={() => onRecordPayment(item.id)}
                               title="רשום תשלום על האירוע"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-zinc-100 text-zinc-950 border border-zinc-100 hover:bg-white transition-all cursor-pointer disabled:opacity-50"
                             >
                               <Plus className="h-3.5 w-3.5" />
                               תשלום
@@ -207,7 +207,7 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
                             disabled={busy}
                             onClick={() => onInvoice([item])}
                             title="חשבונית לאירוע"
-                            className="inline-flex p-2 bg-zinc-900 hover:bg-amber-500/10 text-zinc-400 hover:text-amber-400 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                            className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-sky-300 rounded-lg transition-all cursor-pointer disabled:opacity-50"
                           >
                             <FileText className="h-4 w-4" />
                           </button>
@@ -235,7 +235,7 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
                                   <div
                                     key={p.paymentId}
                                     className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg border text-xs ${
-                                      isLegacy ? 'border-amber-500/20 bg-amber-500/5' : 'border-zinc-900 bg-zinc-950'
+                                      isLegacy ? 'border-sky-500/30 bg-sky-500/10' : 'border-zinc-900 bg-zinc-950'
                                     }`}
                                   >
                                     <span className="font-bold text-zinc-200">{formatDate(p.paymentDate)}</span>
@@ -259,8 +259,8 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
                                       title="עריכת פרטי התשלום"
                                       className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 ${
                                         isLegacy
-                                          ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20'
-                                          : 'text-zinc-400 hover:text-amber-400'
+                                          ? 'bg-zinc-100 text-zinc-950 border border-zinc-100 hover:bg-white'
+                                          : 'text-zinc-400 hover:text-sky-300'
                                       }`}
                                     >
                                       <Edit2 className="h-3.5 w-3.5" />

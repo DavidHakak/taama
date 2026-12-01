@@ -152,7 +152,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-24">
-        <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+        <Loader2 className="h-10 w-10 text-zinc-400 animate-spin mb-4" />
         <p className="text-zinc-400 text-sm">טוען את הכרטסת...</p>
       </div>
     )
@@ -254,7 +254,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
       <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
         <div className="space-y-2">
           <h1 className="text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-            <BookOpenText className="h-8 w-8 text-amber-500" />
+            <BookOpenText className="h-8 w-8 text-zinc-400" />
             {row.name}
           </h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-zinc-400">
@@ -263,12 +263,12 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
               {CUSTOMER_TYPE_LABELS[row.customer_type]}
               {row.company_number && <span className="font-mono text-zinc-500">· ח.פ {row.company_number}</span>}
             </span>
-            <a href={`tel:${row.phone}`} dir="ltr" className="inline-flex items-center gap-1 font-mono hover:text-amber-400">
+            <a href={`tel:${row.phone}`} dir="ltr" className="inline-flex items-center gap-1 font-mono hover:text-sky-300">
               <Phone className="h-3.5 w-3.5 text-zinc-500" />
               {row.phone}
             </a>
             {row.email && (
-              <a href={`mailto:${row.email}`} className="inline-flex items-center gap-1 hover:text-amber-400">
+              <a href={`mailto:${row.email}`} className="inline-flex items-center gap-1 hover:text-sky-300">
                 <Mail className="h-3.5 w-3.5 text-zinc-500" />
                 {row.email}
               </a>
@@ -277,7 +277,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
           <div className="flex flex-wrap items-center gap-2">
             <span
               title={describePaymentTerms(row.payment_terms)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold border bg-amber-500/10 text-amber-400 border-amber-500/20"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold border bg-sky-500/15 text-sky-300 border-sky-500/40"
             >
               <Hourglass className="h-3 w-3" />
               תנאי תשלום: {formatPaymentTerms(row.payment_terms)}
@@ -307,7 +307,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
             type="button"
             disabled={busy}
             onClick={() => setPaymentModal({ paymentId: null, focusOrderId: null })}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:via-amber-600 hover:to-yellow-500 text-pure-white font-bold text-xs rounded-xl shadow-lg shadow-amber-500/10 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-black/40 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
           >
             <Wallet className="h-4 w-4" />
             רשום תשלום
@@ -358,9 +358,9 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
       )}
 
       {summary.unallocatedCredit > 0 && (
-        <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-xl flex flex-wrap items-center gap-3">
-          <Sparkles className="h-5 w-5 text-amber-400 shrink-0" />
-          <p className="text-xs font-semibold text-amber-300 flex-1 min-w-[200px]">
+        <div className="p-4 bg-sky-500/10 border border-sky-500/30 rounded-xl flex flex-wrap items-center gap-3">
+          <Sparkles className="h-5 w-5 text-sky-300 shrink-0" />
+          <p className="text-xs font-semibold text-sky-100 flex-1 min-w-[200px]">
             ללקוח זכות של <Money value={summary.unallocatedCredit} /> מתשלומים שלא שויכו לאירוע.
             {creditPlan.length === 0 && ' אין כרגע חוב פתוח לקזז מולה — אפשר לקזז אותה כשיהיה אירוע חדש.'}
           </p>
@@ -369,7 +369,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
               type="button"
               disabled={busy}
               onClick={handleApplyCredit}
-              className="px-3.5 py-2 text-xs font-bold rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 text-xs font-bold rounded-lg bg-zinc-100 text-zinc-950 border border-zinc-100 hover:bg-white transition-all cursor-pointer disabled:opacity-50"
             >
               קזז מול חובות פתוחים
             </button>
@@ -378,9 +378,9 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
       )}
 
       {legacyPayments.length > 0 && (
-        <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-xl flex flex-wrap items-center gap-3">
-          <TriangleAlert className="h-5 w-5 text-amber-400 shrink-0" />
-          <p className="text-xs font-semibold text-amber-300 flex-1 min-w-[220px]">
+        <div className="p-4 bg-sky-500/10 border border-sky-500/30 rounded-xl flex flex-wrap items-center gap-3">
+          <TriangleAlert className="h-5 w-5 text-sky-300 shrink-0" />
+          <p className="text-xs font-semibold text-sky-100 flex-1 min-w-[220px]">
             {legacyPayments.length === 1 ? 'תשלום אחד נרשם' : `${legacyPayments.length} תשלומים נרשמו`} אוטומטית לאירועים שסומנו
             כשולמו לפני שהייתה כרטסת — בתאריך משוער לפי תנאי התשלום ובלי אמצעי תשלום. כדאי לעדכן אותם לפרטים האמיתיים (תאריך,
             אמצעי, אסמכתא, קבלה). אם אירוע שולם בכמה תשלומים, מקטינים את הסכום לתשלום הראשון ורושמים את השאר בנפרד.
@@ -388,7 +388,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
           <button
             type="button"
             onClick={() => setTab('payments')}
-            className="px-3.5 py-2 text-xs font-bold rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-all cursor-pointer"
+            className="px-3.5 py-2 text-xs font-bold rounded-lg bg-zinc-100 text-zinc-950 border border-zinc-100 hover:bg-white transition-all cursor-pointer"
           >
             לעדכון התשלומים
           </button>
@@ -399,7 +399,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
         <div className="p-4 bg-zinc-900/40 border border-zinc-800 rounded-xl space-y-1">
           {ledger.warnings.map((w) => (
             <p key={w} className="flex items-start gap-2 text-xs font-semibold text-zinc-300">
-              <TriangleAlert className="h-4 w-4 text-amber-400 shrink-0 mt-px" />
+              <TriangleAlert className="h-4 w-4 text-sky-300 shrink-0 mt-px" />
               {w}
             </p>
           ))}
@@ -469,7 +469,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
             type="button"
             onClick={() => setTab(t.value)}
             className={`px-4 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-              tab === t.value ? 'bg-amber-500 text-black shadow-md' : 'text-zinc-400 hover:text-white'
+              tab === t.value ? 'bg-zinc-100 text-zinc-950 shadow-md' : 'text-zinc-300 hover:text-white hover:bg-zinc-800'
             }`}
           >
             {t.label}
@@ -530,7 +530,7 @@ export default function CustomerLedgerView({ customerId }: { customerId: string 
       {busy && (
         <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-zinc-950/85 border border-zinc-900 rounded-2xl p-6 flex flex-col items-center shadow-2xl">
-            <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+            <Loader2 className="h-10 w-10 text-zinc-400 animate-spin mb-4" />
             <p className="text-zinc-200 text-sm font-bold">מעבד בקשה, אנא המתן...</p>
           </div>
         </div>

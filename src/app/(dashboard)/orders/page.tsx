@@ -327,8 +327,8 @@ export default function OrdersPage() {
                 onClick={() => setStatusFilter(status.value)}
                 className={`px-4 py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                   isSelected
-                    ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                    : "bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200"
+                    ? "bg-zinc-100 text-zinc-950 border-zinc-100 shadow-sm"
+                    : "bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white"
                 }`}
               >
                 {status.label}

@@ -75,7 +75,7 @@ export default function CustomerStatementPage({ params, searchParams }: PageProp
   if (loading) {
     return (
       <div className="min-h-screen bg-black flex flex-col items-center justify-center" dir="rtl">
-        <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+        <Loader2 className="h-10 w-10 text-zinc-400 animate-spin mb-4" />
         <p className="text-zinc-400 text-sm">מכין את דף החשבון...</p>
       </div>
     )
@@ -128,7 +128,7 @@ export default function CustomerStatementPage({ params, searchParams }: PageProp
         </Link>
         <button
           onClick={() => window.print()}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:via-amber-600 hover:to-yellow-500 text-pure-white font-bold text-xs rounded-xl shadow-lg shadow-amber-500/10 active:scale-[0.98] transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-black/40 active:scale-[0.98] transition-all cursor-pointer"
         >
           <Printer className="h-4 w-4" />
           הדפס / שמור כ-PDF

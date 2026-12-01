@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { choiceClass } from '@/components/ui/choice'
 import {
   PAYMENT_TERMS_PRESETS,
   buildPaymentTermsCode,
@@ -20,12 +21,7 @@ interface PaymentTermsSelectProps {
 
 const isPreset = (code: string | null) => !!code && PAYMENT_TERMS_PRESETS.some((p) => p.code === code)
 
-const chipClass = (selected: boolean) =>
-  `px-3 py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-    selected
-      ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-      : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
-  }`
+const chipClass = (selected: boolean) => choiceClass(selected, 'sm')
 
 /** בחירת תנאי תשלום: מיידי, שוטף, שוטף+N או N יום, וגם ערך מותאם */
 export default function PaymentTermsSelect({ value, onChange, inheritFrom, disabled }: PaymentTermsSelectProps) {
@@ -117,7 +113,7 @@ export default function PaymentTermsSelect({ value, onChange, inheritFrom, disab
             value={customDays}
             onChange={(e) => applyCustom(customKind, e.target.value)}
             placeholder="מספר ימים"
-            className="w-28 px-3 py-2 bg-black border border-zinc-900 rounded-lg text-white placeholder-zinc-600 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none text-right font-semibold disabled:opacity-50"
+            className="w-28 px-3 py-2 bg-black border border-zinc-900 rounded-lg text-white placeholder-zinc-600 text-sm focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400 outline-none text-right font-semibold disabled:opacity-50"
           />
         </div>
       )}

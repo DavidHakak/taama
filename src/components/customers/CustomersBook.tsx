@@ -28,7 +28,6 @@ import CustomerFormModal, {
   CUSTOMER_SEGMENT_LABELS,
   CUSTOMER_TYPE_LABELS,
   SEGMENT_FLAG,
-  type Customer,
   type CustomerSegment,
 } from '@/components/customers/CustomerFormModal'
 import { useCustomDialogs } from '@/hooks/useCustomDialogs'
@@ -249,8 +248,8 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
               onClick={() => setTypeFilter(opt.value)}
               className={`px-4 py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                 typeFilter === opt.value
-                  ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                  : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                  ? 'bg-zinc-100 text-zinc-950 border-zinc-100 shadow-sm'
+                  : 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white'
               }`}
             >
               {opt.label}
@@ -269,8 +268,8 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
                 onClick={() => setBalanceFilter(opt.value)}
                 className={`px-4 py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                   balanceFilter === opt.value
-                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                    : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                    ? 'bg-zinc-100 text-zinc-950 border-zinc-100 shadow-sm'
+                    : 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white'
                 }`}
               >
                 {opt.label}
@@ -281,8 +280,8 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
               aria-pressed={sortByBalance}
               className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                 sortByBalance
-                  ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                  : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                  ? 'bg-zinc-100 text-zinc-950 border-zinc-100 shadow-sm'
+                  : 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white'
               }`}
             >
               <ArrowDownWideNarrow className="h-3.5 w-3.5" />
@@ -343,7 +342,7 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
                       <tr className="hover:bg-zinc-900/20 transition-colors">
                         <td className="py-4 px-6">
                           {showOrders ? (
-                            <Link href={`/customers/${c.id}`} className="block font-bold text-zinc-100 hover:text-amber-400 transition-colors">
+                            <Link href={`/customers/${c.id}`} className="block font-bold text-zinc-100 hover:text-sky-300 transition-colors">
                               {c.name}
                             </Link>
                           ) : (
@@ -443,7 +442,7 @@ export default function CustomersBook({ segment }: CustomersBookProps) {
                             <Link
                               href={`/customers/${c.id}`}
                               title="כרטסת לקוח"
-                              className="inline-flex p-2 bg-zinc-900 hover:bg-amber-500/10 text-zinc-400 hover:text-amber-400 rounded-lg transition-all"
+                              className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white rounded-lg transition-all"
                             >
                               <BookOpenText className="h-4 w-4" />
                             </Link>

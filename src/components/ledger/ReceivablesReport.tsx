@@ -137,12 +137,12 @@ export default function ReceivablesReport() {
   const eventRow = ({ ledger, item }: { ledger: CustomerLedger; item: LedgerItem }) => (
     <tr key={item.id} className={`hover:bg-zinc-900/20 transition-colors ${item.isFuture && item.state !== 'overdue' ? 'opacity-70' : ''}`}>
       <td className="py-3 px-4">
-        <Link href={`/customers/${ledger.customer.id}`} className="font-bold text-zinc-100 hover:text-amber-400 transition-colors">
+        <Link href={`/customers/${ledger.customer.id}`} className="font-bold text-zinc-100 hover:text-sky-300 transition-colors">
           {ledger.customer.name}
         </Link>
       </td>
       <td className="py-3 px-4 min-w-[160px]">
-        <Link href={`/orders/${item.id}`} className="block font-semibold text-zinc-200 hover:text-amber-400 transition-colors">
+        <Link href={`/orders/${item.id}`} className="block font-semibold text-zinc-200 hover:text-sky-300 transition-colors">
           {item.name}
         </Link>
         <span className="block text-xs text-zinc-500">{formatDate(item.eventDate)}</span>
@@ -167,7 +167,7 @@ export default function ReceivablesReport() {
           type="button"
           disabled={busy}
           onClick={() => setPayFor({ customerId: ledger.customer.id, orderId: item.id })}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-zinc-100 text-zinc-950 border border-zinc-100 hover:bg-white transition-all cursor-pointer disabled:opacity-50"
         >
           <Plus className="h-3.5 w-3.5" />
           תשלום
@@ -180,7 +180,7 @@ export default function ReceivablesReport() {
     <div className="space-y-6 text-right" dir="rtl">
       <div>
         <h1 className="text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-          <HandCoins className="h-8 w-8 text-amber-500" />
+          <HandCoins className="h-8 w-8 text-zinc-400" />
           חובות וגבייה
         </h1>
         <p className="text-zinc-400 text-sm mt-1">מי חייב, כמה, מאיזה אירוע ומתי — וכמה כסף צפוי להיכנס בחודשים הקרובים.</p>
@@ -195,7 +195,7 @@ export default function ReceivablesReport() {
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-24">
-          <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+          <Loader2 className="h-10 w-10 text-zinc-400 animate-spin mb-4" />
           <p className="text-zinc-400 text-sm">טוען את הדוח...</p>
         </div>
       ) : (
@@ -232,7 +232,7 @@ export default function ReceivablesReport() {
                 type="button"
                 onClick={() => setTab(t.value)}
                 className={`px-4 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                  tab === t.value ? 'bg-amber-500 text-black shadow-md' : 'text-zinc-400 hover:text-white'
+                  tab === t.value ? 'bg-zinc-100 text-zinc-950 shadow-md' : 'text-zinc-300 hover:text-white hover:bg-zinc-800'
                 }`}
               >
                 {t.label}
@@ -268,11 +268,11 @@ export default function ReceivablesReport() {
                       return (
                         <tr key={l.customer.id} className="hover:bg-zinc-900/20 transition-colors">
                           <td className="py-3 px-4 font-bold text-zinc-100">
-                            <Link href={`/customers/${l.customer.id}`} className="hover:text-amber-400 transition-colors">
+                            <Link href={`/customers/${l.customer.id}`} className="hover:text-sky-300 transition-colors">
                               {l.customer.name}
                             </Link>
                             {s.unallocatedCredit > 0 && (
-                              <span className="block text-[11px] font-semibold text-amber-400">
+                              <span className="block text-[11px] font-semibold text-sky-300">
                                 זכות לא משויכת <Money value={s.unallocatedCredit} />
                               </span>
                             )}
@@ -295,7 +295,7 @@ export default function ReceivablesReport() {
                             <Link
                               href={`/customers/${l.customer.id}`}
                               title="לכרטסת"
-                              className="inline-flex p-2 bg-zinc-900 hover:bg-amber-500/10 text-zinc-400 hover:text-amber-400 rounded-lg transition-all"
+                              className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-sky-300 rounded-lg transition-all"
                             >
                               <ChevronLeft className="h-4 w-4" />
                             </Link>
@@ -429,7 +429,7 @@ export default function ReceivablesReport() {
               )}
               {todo.missingInvoice.length > 0 && (
                 <section className="bg-zinc-950 border border-zinc-900 rounded-2xl p-4 space-y-2">
-                  <h2 className="text-sm font-bold text-amber-400">אירועים שעוד לא הוזנה להם חשבונית ({todo.missingInvoice.length})</h2>
+                  <h2 className="text-sm font-bold text-sky-300">אירועים שעוד לא הוזנה להם חשבונית ({todo.missingInvoice.length})</h2>
                   {todo.missingInvoice.map(({ ledger, item }) => (
                     <Link
                       key={item.id}
@@ -447,7 +447,7 @@ export default function ReceivablesReport() {
               )}
               {todo.passedConfirmed.length > 0 && (
                 <section className="bg-zinc-950 border border-zinc-900 rounded-2xl p-4 space-y-2">
-                  <h2 className="text-sm font-bold text-amber-400">אירועים שעברו ועדיין במצב &apos;מאושר&apos; ({todo.passedConfirmed.length})</h2>
+                  <h2 className="text-sm font-bold text-sky-300">אירועים שעברו ועדיין במצב &apos;מאושר&apos; ({todo.passedConfirmed.length})</h2>
                   {todo.passedConfirmed.map(({ ledger, item }) => (
                     <Link
                       key={item.id}
@@ -465,7 +465,7 @@ export default function ReceivablesReport() {
               )}
               {todo.missingReceipt.length > 0 && (
                 <section className="bg-zinc-950 border border-zinc-900 rounded-2xl p-4 space-y-2">
-                  <h2 className="text-sm font-bold text-amber-400">תשלומים בלי מספר קבלה ({todo.missingReceipt.length})</h2>
+                  <h2 className="text-sm font-bold text-sky-300">תשלומים בלי מספר קבלה ({todo.missingReceipt.length})</h2>
                   {todo.missingReceipt.map(({ ledger, payment }) => (
                     <Link
                       key={payment.id}
@@ -499,7 +499,7 @@ export default function ReceivablesReport() {
       {busy && (
         <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-zinc-950/85 border border-zinc-900 rounded-2xl p-6 flex flex-col items-center shadow-2xl">
-            <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+            <Loader2 className="h-10 w-10 text-zinc-400 animate-spin mb-4" />
             <p className="text-zinc-200 text-sm font-bold">מעבד בקשה, אנא המתן...</p>
           </div>
         </div>

@@ -89,7 +89,7 @@ export default function OrderPaymentsPanel({
       </div>
 
       {unsavedTotal && (
-        <p className="flex items-start gap-2 p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl text-[11px] font-semibold text-amber-300">
+        <p className="flex items-start gap-2 p-3 bg-sky-500/10 border border-sky-500/30 rounded-xl text-[11px] font-semibold text-sky-100">
           <TriangleAlert className="h-4 w-4 shrink-0" />
           <span>
             בטופס יש סכום אחר (<Money value={liveTotal} />) שעוד לא נשמר. הכרטסת תתעדכן בשמירת האירוע.
@@ -99,7 +99,7 @@ export default function OrderPaymentsPanel({
 
       {legacyCount > 0 && (
         <p className="flex items-start gap-2 p-3 bg-zinc-900/40 border border-zinc-800 rounded-xl text-[11px] font-semibold text-zinc-300">
-          <TriangleAlert className="h-4 w-4 shrink-0 text-amber-400" />
+          <TriangleAlert className="h-4 w-4 shrink-0 text-sky-300" />
           <span>
             האירוע סומן כשולם לפני שהייתה כרטסת, ולכן התשלום עליו נרשם אוטומטית — בתאריך משוער ובלי אמצעי תשלום. לחץ על
             &quot;עדכן פרטים&quot; והזן את התאריך, האמצעי והסכום האמיתיים. אם שולם בכמה תשלומים, הקטן את הסכום לתשלום הראשון,
@@ -119,7 +119,7 @@ export default function OrderPaymentsPanel({
               <div
                 key={p.paymentId}
                 className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg border text-xs ${
-                  isLegacy ? 'border-amber-500/20 bg-amber-500/5' : 'border-zinc-900 bg-black/40'
+                  isLegacy ? 'border-sky-500/30 bg-sky-500/10' : 'border-zinc-900 bg-black/40'
                 }`}
               >
                 <span className="font-bold text-zinc-200">{formatDate(p.paymentDate)}</span>
@@ -143,8 +143,8 @@ export default function OrderPaymentsPanel({
                   title="עריכת פרטי התשלום"
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 ${
                     isLegacy
-                      ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20'
-                      : 'text-zinc-400 hover:text-amber-400'
+                      ? 'bg-zinc-100 text-zinc-950 border border-zinc-100 hover:bg-white'
+                      : 'text-zinc-400 hover:text-sky-300'
                   }`}
                 >
                   <Edit2 className="h-3.5 w-3.5" />
@@ -172,7 +172,7 @@ export default function OrderPaymentsPanel({
             type="button"
             disabled={busy}
             onClick={onRecordPayment}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-zinc-100 text-zinc-950 border border-zinc-100 hover:bg-white transition-all cursor-pointer disabled:opacity-50"
           >
             <Wallet className="h-4 w-4" />
             רשום תשלום

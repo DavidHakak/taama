@@ -25,7 +25,7 @@ export default function InvoiceModal({ isOpen, ...props }: InvoiceModalProps) {
 }
 
 const inputClass =
-  'w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white placeholder-zinc-600 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none text-right font-semibold font-mono disabled:opacity-50'
+  'w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white placeholder-zinc-600 text-sm focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400 transition-all outline-none text-right font-semibold font-mono disabled:opacity-50'
 
 function InvoiceDialog({ items, showAllocationNumber, onClose, onSaved }: Omit<InvoiceModalProps, 'isOpen'>) {
   const supabase = createClient()
@@ -78,7 +78,7 @@ function InvoiceDialog({ items, showAllocationNumber, onClose, onSaved }: Omit<I
       <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col bg-zinc-950 border border-zinc-900 rounded-2xl overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
         <div className="h-14 shrink-0 flex items-center justify-between px-6 border-b border-zinc-900">
           <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <FileText className="h-5 w-5 text-amber-500" />
+            <FileText className="h-5 w-5 text-zinc-400" />
             {items.length > 1 ? `חשבונית ל-${items.length} אירועים` : 'חשבונית לאירוע'}
           </h3>
           <button
@@ -124,7 +124,7 @@ function InvoiceDialog({ items, showAllocationNumber, onClose, onSaved }: Omit<I
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                מספר חשבונית <span className="text-amber-500">*</span>
+                מספר חשבונית <span className="text-zinc-400">*</span>
               </label>
               <input
                 type="text"
@@ -138,7 +138,7 @@ function InvoiceDialog({ items, showAllocationNumber, onClose, onSaved }: Omit<I
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                תאריך <span className="text-amber-500">*</span>
+                תאריך <span className="text-zinc-400">*</span>
               </label>
               <DateInput
                 disabled={submitting}
@@ -194,7 +194,7 @@ function InvoiceDialog({ items, showAllocationNumber, onClose, onSaved }: Omit<I
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:via-amber-600 hover:to-yellow-500 text-pure-white font-bold rounded-xl text-xs shadow-lg shadow-amber-500/10 transition-all cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-zinc-100 hover:bg-white text-zinc-950 font-bold rounded-xl text-xs shadow-lg shadow-black/40 transition-all cursor-pointer disabled:opacity-50"
               >
                 {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 <span>שמור חשבונית</span>

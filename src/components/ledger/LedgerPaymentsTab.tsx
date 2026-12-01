@@ -56,7 +56,7 @@ export default function LedgerPaymentsTab({ ledger, busy, onEdit, onDelete }: Le
                     {details.length > 0 && <span className="block text-[11px] font-semibold text-zinc-500">{details.join(' · ')}</span>}
                     <div className="flex flex-wrap gap-1 mt-1">
                       {view.isLegacy && (
-                        <span className={`${smallBadge} bg-amber-500/10 text-amber-400 border-amber-500/20`}>
+                        <span className={`${smallBadge} bg-sky-500/15 text-sky-300 border-sky-500/40`}>
                           נרשם אוטומטית · לעדכן פרטים
                         </span>
                       )}
@@ -70,7 +70,7 @@ export default function LedgerPaymentsTab({ ledger, busy, onEdit, onDelete }: Le
                     {p.receipt_number ? (
                       <span className="font-mono font-semibold text-zinc-200">{p.receipt_number}</span>
                     ) : view.missingReceipt ? (
-                      <span className={`${smallBadge} bg-amber-500/10 text-amber-400 border-amber-500/20`}>חסרה קבלה</span>
+                      <span className={`${smallBadge} bg-sky-500/15 text-sky-300 border-sky-500/40`}>חסרה קבלה</span>
                     ) : (
                       <span className="text-zinc-600">—</span>
                     )}
@@ -93,7 +93,7 @@ export default function LedgerPaymentsTab({ ledger, busy, onEdit, onDelete }: Le
                   </td>
                   <td className="py-3 px-4">
                     {view.unallocated > 0 ? (
-                      <Money value={view.unallocated} className="font-bold text-amber-400" />
+                      <Money value={view.unallocated} className="font-bold text-sky-300" />
                     ) : (
                       <span className="text-zinc-600">—</span>
                     )}
@@ -105,7 +105,7 @@ export default function LedgerPaymentsTab({ ledger, busy, onEdit, onDelete }: Le
                         disabled={busy}
                         onClick={() => onEdit(view.id)}
                         title="ערוך תשלום"
-                        className="inline-flex p-2 bg-zinc-900 hover:bg-amber-500/10 text-zinc-400 hover:text-amber-400 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                        className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-sky-300 rounded-lg transition-all cursor-pointer disabled:opacity-50"
                       >
                         <Edit2 className="h-4 w-4" />
                       </button>

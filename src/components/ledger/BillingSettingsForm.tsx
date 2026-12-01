@@ -16,7 +16,7 @@ import {
 import { formatDate, todayIso } from '@/utils/dates'
 
 const inputClass =
-  'w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white placeholder-zinc-600 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none text-right font-semibold disabled:opacity-50'
+  'w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white placeholder-zinc-600 text-sm focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400 transition-all outline-none text-right font-semibold disabled:opacity-50'
 const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2'
 
 /**
@@ -150,7 +150,7 @@ export default function BillingSettingsForm() {
   if (allowed === null) {
     return (
       <div className="flex flex-col items-center justify-center py-24">
-        <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+        <Loader2 className="h-10 w-10 text-zinc-400 animate-spin mb-4" />
         <p className="text-zinc-400 text-sm">טוען הגדרות...</p>
       </div>
     )
@@ -160,7 +160,7 @@ export default function BillingSettingsForm() {
     <div className="space-y-6 text-right max-w-3xl" dir="rtl">
       <div>
         <h1 className="text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-          <Settings2 className="h-8 w-8 text-amber-500" />
+          <Settings2 className="h-8 w-8 text-zinc-400" />
           הגדרות עסק ומע&quot;מ
         </h1>
         <p className="text-zinc-400 text-sm mt-1">סטטוס העוסק, ופרטי העסק שמופיעים בדף החשבון ללקוח ובתזכורות התשלום.</p>
@@ -175,7 +175,7 @@ export default function BillingSettingsForm() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <section className="bg-zinc-950 border border-zinc-900 rounded-2xl p-6 space-y-5">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-amber-400">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-sky-300">
             <Percent className="h-4 w-4" />
             סטטוס עוסק ומע&quot;מ
           </h2>
@@ -191,8 +191,8 @@ export default function BillingSettingsForm() {
                 onClick={() => set('taxStatus', opt.value)}
                 className={`p-3 text-right rounded-xl border transition-all cursor-pointer disabled:opacity-50 ${
                   form.taxStatus === opt.value
-                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                    : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                    ? 'bg-zinc-100 text-zinc-950 border-zinc-100 shadow-sm'
+                    : 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white'
                 }`}
               >
                 <span className="block text-sm font-bold">{opt.label}</span>
@@ -240,7 +240,7 @@ export default function BillingSettingsForm() {
         </section>
 
         <section className="bg-zinc-950 border border-zinc-900 rounded-2xl p-6 space-y-5">
-          <h2 className="text-sm font-bold text-amber-400">פרטי העסק לדף החשבון</h2>
+          <h2 className="text-sm font-bold text-sky-300">פרטי העסק לדף החשבון</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={labelClass}>שם העסק</label>
@@ -284,7 +284,7 @@ export default function BillingSettingsForm() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:via-amber-600 hover:to-yellow-500 text-pure-white font-bold text-xs rounded-xl shadow-lg shadow-amber-500/10 transition-all cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-black/40 transition-all cursor-pointer disabled:opacity-50"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             שמור הגדרות
@@ -296,7 +296,7 @@ export default function BillingSettingsForm() {
       {saving && (
         <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-zinc-950/85 border border-zinc-900 rounded-2xl p-6 flex flex-col items-center shadow-2xl">
-            <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+            <Loader2 className="h-10 w-10 text-zinc-400 animate-spin mb-4" />
             <p className="text-zinc-200 text-sm font-bold">שומר הגדרות, אנא המתן...</p>
           </div>
         </div>

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/utils/supabase/client'
 import { DateInput } from '@/components/ui/DateInput'
+import { choiceClass } from '@/components/ui/choice'
 import Money from '@/components/ledger/Money'
 import PaymentStateBadge from '@/components/ledger/PaymentStateBadge'
 import { errorMessage } from '@/components/ledger/ledgerData'
@@ -70,7 +71,7 @@ export default function RecordPaymentModal({ isOpen, ...props }: RecordPaymentMo
 }
 
 const inputClass =
-  'w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white placeholder-zinc-600 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all outline-none text-right font-semibold disabled:opacity-50'
+  'w-full px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white placeholder-zinc-600 text-sm focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400 transition-all outline-none text-right font-semibold disabled:opacity-50'
 const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2'
 
 function RecordPaymentDialog({
@@ -238,7 +239,7 @@ function RecordPaymentDialog({
           onChange={(e) => handleLineChange(open.orderId, e.target.value)}
           placeholder="0"
           aria-label={`סכום לאירוע ${item.name}`}
-          className="w-28 px-3 py-2 bg-black border border-zinc-900 rounded-lg text-white placeholder-zinc-600 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none text-right font-mono font-semibold disabled:opacity-50"
+          className="w-28 px-3 py-2 bg-black border border-zinc-900 rounded-lg text-white placeholder-zinc-600 text-sm focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400 outline-none text-right font-mono font-semibold disabled:opacity-50"
         />
       </div>
     )
@@ -249,7 +250,7 @@ function RecordPaymentDialog({
       <div className="w-full max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col bg-zinc-950 border border-zinc-900 rounded-2xl overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
         <div className="h-14 shrink-0 flex items-center justify-between px-6 border-b border-zinc-900">
           <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-amber-500" />
+            <Wallet className="h-5 w-5 text-zinc-400" />
             {editing ? 'עריכת תשלום' : 'רישום תשלום'} · {ledger.customer.name}
           </h3>
           <button
@@ -273,7 +274,7 @@ function RecordPaymentDialog({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className={labelClass}>
-                  תאריך התשלום <span className="text-amber-500">*</span>
+                  תאריך התשלום <span className="text-zinc-400">*</span>
                 </label>
                 <DateInput
                   required
@@ -286,7 +287,7 @@ function RecordPaymentDialog({
               </div>
               <div>
                 <label className={labelClass}>
-                  סכום (₪) <span className="text-amber-500">*</span>
+                  סכום (₪) <span className="text-zinc-400">*</span>
                 </label>
                 <input
                   type="text"
@@ -304,7 +305,7 @@ function RecordPaymentDialog({
             </div>
 
             {editing?.isLegacy && (
-              <p className="p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl text-[11px] font-semibold text-amber-300 leading-relaxed">
+              <p className="p-3 bg-sky-500/10 border border-sky-500/30 rounded-xl text-[11px] font-semibold text-sky-100 leading-relaxed">
                 התשלום הזה נרשם אוטומטית כשהכרטסת הופעלה, בתאריך משוער לפי תנאי התשלום. עדכן את התאריך, בחר את אמצעי התשלום
                 האמיתי והוסף אסמכתא ומספר קבלה. אם האירוע שולם בכמה תשלומים — הזן כאן את הראשון, והיתרה תיפתח לרישום התשלום הבא.
               </p>
@@ -322,11 +323,7 @@ function RecordPaymentDialog({
                       type="button"
                       disabled={submitting}
                       onClick={() => setMethod(m)}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-bold rounded-xl border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                        selected
-                          ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                          : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
-                      }`}
+                      className={choiceClass(selected)}
                     >
                       <Icon className="h-4 w-4" />
                       {PAYMENT_METHOD_LABELS[m]}
@@ -417,7 +414,7 @@ function RecordPaymentDialog({
                     type="button"
                     disabled={submitting || openItems.length === 0}
                     onClick={resetAuto}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold rounded-lg border border-zinc-800 text-zinc-300 hover:text-amber-400 hover:border-amber-500/30 transition-all cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold rounded-lg border border-zinc-800 text-zinc-300 hover:text-sky-300 hover:border-zinc-500 transition-all cursor-pointer disabled:opacity-50"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     חלק אוטומטית
@@ -469,7 +466,7 @@ function RecordPaymentDialog({
               {leftover > 0 && (
                 <>
                   {' '}
-                  · יישאר כזכות <Money value={leftover} className="text-amber-400" />
+                  · יישאר כזכות <Money value={leftover} className="text-sky-300" />
                 </>
               )}
               {leftover < 0 && (
@@ -491,7 +488,7 @@ function RecordPaymentDialog({
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:via-amber-600 hover:to-yellow-500 text-pure-white font-bold rounded-xl text-xs shadow-lg shadow-amber-500/10 transition-all cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-zinc-100 hover:bg-white text-zinc-950 font-bold rounded-xl text-xs shadow-lg shadow-black/40 transition-all cursor-pointer disabled:opacity-50"
               >
                 {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 <span>{editing ? 'שמור שינויים' : 'רשום תשלום'}</span>

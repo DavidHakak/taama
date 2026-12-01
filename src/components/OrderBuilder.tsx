@@ -50,6 +50,7 @@ import { formatDate, todayIso } from '@/utils/dates'
 import { DEFAULT_DISH_CATEGORIES, DEFAULT_INGREDIENT_CATEGORIES, collectCategories, inCategory, isOnMenu, normalizeCategory } from '@/utils/categories'
 import CustomerFormModal, { CUSTOMER_COLUMNS, CUSTOMER_TYPE_LABELS, type Customer } from '@/components/customers/CustomerFormModal'
 import { CompositeBreakdown, PrepLineRow } from '@/components/OrderPrepParts'
+import { choiceClass } from '@/components/ui/choice'
 import CustomerDebtWarning from '@/components/ledger/CustomerDebtWarning'
 import InvoiceModal from '@/components/ledger/InvoiceModal'
 import Money from '@/components/ledger/Money'
@@ -1476,10 +1477,7 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
                         type="button"
                         disabled={isLocked || saving}
                         onClick={() => setIssuesReceipt(opt.value)}
-                        className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold rounded-xl border transition-all cursor-pointer disabled:cursor-not-allowed ${isSelected
-                            ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                            : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
-                          } ${isLocked ? 'opacity-60' : ''}`}
+                        className={`${choiceClass(isSelected)} ${isLocked ? 'opacity-60' : ''}`}
                       >
                         {opt.value && <Receipt className="h-4 w-4" />}
                         {opt.label}
@@ -1561,10 +1559,7 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
                       type="button"
                       disabled={isLocked}
                       onClick={() => handleStatusSelect(opt.value)}
-                      className={`px-5 py-2.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${isSelected
-                          ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                          : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
-                        } ${isLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
+                      className={`${choiceClass(isSelected)} min-w-20 ${isLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
                     >
                       {opt.label}
                     </button>
@@ -1606,9 +1601,9 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
               )}
 
               {status === 'Draft' && orderHasPayments && orderItem && (
-                <div className="mt-3 p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl flex items-center gap-2.5">
-                  <AlertCircle className="h-4 w-4 text-amber-400 shrink-0" />
-                  <p className="text-[11px] font-bold text-amber-300 leading-snug">
+                <div className="mt-3 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-2.5">
+                  <AlertCircle className="h-4 w-4 text-red-300 shrink-0" />
+                  <p className="text-xs font-bold text-red-200 leading-snug">
                     לאירוע שויכו {formatMoney(orderItem.paid)}. טיוטה לא מקבלת תשלומים, ולכן בשמירה הסכום יחזור לזכות הלקוח.
                   </p>
                 </div>
@@ -1664,7 +1659,7 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
                           type="button"
                           disabled={saving || !dueInfo}
                           onClick={() => dueInfo && setPaymentDueOverride(dueInfo.dueDate)}
-                          className="text-[11px] font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer disabled:opacity-50"
+                          className="text-xs font-bold text-sky-300 hover:text-sky-200 underline underline-offset-2 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           קבע תאריך ידני
                         </button>
@@ -1786,11 +1781,7 @@ export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilde
                         type="button"
                         disabled={isLocked || saving}
                         onClick={() => setIncludeVatChoice(opt.value)}
-                        className={`px-3 py-2.5 text-xs font-bold rounded-xl border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                          pricesIncludeVat === opt.value
-                            ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                            : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
-                        }`}
+                        className={choiceClass(pricesIncludeVat === opt.value)}
                       >
                         {opt.label}
                       </button>

@@ -216,7 +216,7 @@ export default function PaymentsJournal() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
-            <ReceiptText className="h-8 w-8 text-amber-500" />
+            <ReceiptText className="h-8 w-8 text-zinc-400" />
             יומן תקבולים
           </h1>
           <p className="text-zinc-400 text-sm mt-1">כל התשלומים שהתקבלו, לפי תאריך ואמצעי תשלום — עם עריכה וייצוא לרואה החשבון.</p>
@@ -225,7 +225,7 @@ export default function PaymentsJournal() {
           type="button"
           disabled={loading || busy || entries.length === 0}
           onClick={exportCsv}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:via-amber-600 hover:to-yellow-500 text-pure-white font-bold text-xs rounded-xl shadow-lg shadow-amber-500/10 transition-all cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-black/40 transition-all cursor-pointer disabled:opacity-50"
         >
           <Download className="h-4 w-4" />
           ייצוא לאקסל (CSV)
@@ -253,8 +253,8 @@ export default function PaymentsJournal() {
                 }}
                 className={`px-3 py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                   from === p.from && to === p.to
-                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                    : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                    ? 'bg-zinc-100 text-zinc-950 border-zinc-100 shadow-sm'
+                    : 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white'
                 }`}
               >
                 {p.label}
@@ -296,8 +296,8 @@ export default function PaymentsJournal() {
               aria-pressed={methods.has(m)}
               className={`px-3 py-1.5 text-[11px] font-bold rounded-lg border transition-all cursor-pointer ${
                 methods.has(m)
-                  ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                  : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                  ? 'bg-zinc-100 text-zinc-950 border-zinc-100 shadow-sm'
+                  : 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white'
               }`}
             >
               {PAYMENT_METHOD_LABELS[m]}
@@ -317,7 +317,7 @@ export default function PaymentsJournal() {
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-24">
-          <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+          <Loader2 className="h-10 w-10 text-zinc-400 animate-spin mb-4" />
           <p className="text-zinc-400 text-sm">טוען את היומן...</p>
         </div>
       ) : (
@@ -366,7 +366,7 @@ export default function PaymentsJournal() {
                       <tr key={view.id} className="hover:bg-zinc-900/20 transition-colors align-top">
                         <td className="py-3 px-4 font-semibold text-zinc-200 whitespace-nowrap">{formatDate(view.date)}</td>
                         <td className="py-3 px-4">
-                          <Link href={`/customers/${ledger.customer.id}`} className="font-bold text-zinc-100 hover:text-amber-400 transition-colors">
+                          <Link href={`/customers/${ledger.customer.id}`} className="font-bold text-zinc-100 hover:text-sky-300 transition-colors">
                             {ledger.customer.name}
                           </Link>
                         </td>
@@ -382,7 +382,7 @@ export default function PaymentsJournal() {
                           {p.receipt_number ? (
                             <span className="font-mono text-zinc-200">{p.receipt_number}</span>
                           ) : view.missingReceipt ? (
-                            <span className="text-[11px] font-bold text-amber-400">חסרה קבלה</span>
+                            <span className="text-[11px] font-bold text-sky-300">חסרה קבלה</span>
                           ) : (
                             <span className="text-zinc-600">—</span>
                           )}
@@ -405,8 +405,8 @@ export default function PaymentsJournal() {
                                         title={item.order.invoice_number ? 'עריכה או הסרה של החשבונית' : 'הזנת חשבונית לאירוע'}
                                         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 ${
                                           item.order.invoice_number
-                                            ? 'border-zinc-800 text-zinc-300 hover:text-amber-400 hover:border-amber-500/30'
-                                            : 'border-dashed border-zinc-800 text-zinc-500 hover:text-amber-400 hover:border-amber-500/30'
+                                            ? 'border-zinc-800 text-zinc-300 hover:text-sky-300 hover:border-zinc-500'
+                                            : 'border-dashed border-zinc-800 text-zinc-500 hover:text-sky-300 hover:border-zinc-500'
                                         }`}
                                       >
                                         <FileText className="h-3 w-3" />
@@ -428,7 +428,7 @@ export default function PaymentsJournal() {
                               disabled={busy}
                               onClick={() => setEditing({ customerId: ledger.customer.id, paymentId: view.id })}
                               title="ערוך את פרטי התשלום"
-                              className="inline-flex p-2 bg-zinc-900 hover:bg-amber-500/10 text-zinc-400 hover:text-amber-400 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                              className="inline-flex p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-sky-300 rounded-lg transition-all cursor-pointer disabled:opacity-50"
                             >
                               <Edit2 className="h-4 w-4" />
                             </button>
@@ -483,7 +483,7 @@ export default function PaymentsJournal() {
       {busy && (
         <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-zinc-950/85 border border-zinc-900 rounded-2xl p-6 flex flex-col items-center shadow-2xl">
-            <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+            <Loader2 className="h-10 w-10 text-zinc-400 animate-spin mb-4" />
             <p className="text-zinc-200 text-sm font-bold">מעבד בקשה, אנא המתן...</p>
           </div>
         </div>

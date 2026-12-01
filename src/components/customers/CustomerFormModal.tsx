@@ -227,8 +227,8 @@ function CustomerFormDialog({
                     onClick={() => setSegments((prev) => ({ ...prev, [opt.value]: !prev[opt.value] }))}
                     className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                       isSelected
-                        ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                        : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                        ? 'bg-zinc-100 text-zinc-950 border-zinc-100 shadow-sm'
+                        : 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white'
                     }`}
                   >
                     {isSelected ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
@@ -255,8 +255,8 @@ function CustomerFormDialog({
                     onClick={() => setCustomerType(opt.value)}
                     className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                       isSelected
-                        ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                        : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                        ? 'bg-zinc-100 text-zinc-950 border-zinc-100 shadow-sm'
+                        : 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white'
                     }`}
                   >
                     <Icon className="h-4 w-4" />
@@ -351,7 +351,7 @@ function CustomerFormDialog({
 
           {segments.catering && (
             <div className="space-y-4 p-4 bg-black/30 border border-zinc-900 rounded-xl">
-              <h4 className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
+              <h4 className="flex items-center gap-1.5 text-sm font-bold text-zinc-100">
                 <Wallet className="h-4 w-4" />
                 גבייה ותשלום בקייטרינג
               </h4>

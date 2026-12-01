@@ -52,7 +52,7 @@ export default function CollectionsCard() {
       href="/reports/receivables"
       className="group flex flex-wrap items-center gap-x-8 gap-y-3 bg-zinc-950 border border-zinc-900 hover:border-zinc-800 rounded-2xl p-5 shadow-xl text-right transition-all"
     >
-      <span className="flex items-center gap-2 text-sm font-bold text-amber-400">
+      <span className="flex items-center gap-2 text-sm font-bold text-sky-300">
         <HandCoins className="h-5 w-5" />
         גבייה
       </span>
@@ -70,7 +70,7 @@ export default function CollectionsCard() {
         <span className="block text-xs font-semibold text-zinc-500">צפוי להיכנס עד סוף החודש</span>
         <Money value={totals.thisMonth} className="text-lg font-black text-zinc-100" />
       </span>
-      <span className="mr-auto inline-flex items-center gap-1 text-xs font-bold text-zinc-400 group-hover:text-amber-400 transition-colors">
+      <span className="mr-auto inline-flex items-center gap-1 text-xs font-bold text-zinc-400 group-hover:text-white transition-colors">
         לדוח חובות וגבייה
         <ArrowLeft className="h-4 w-4" />
       </span>
