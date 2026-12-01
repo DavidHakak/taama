@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useState } from 'react'
+import { Fragment, useState, type Dispatch, type SetStateAction } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronUp, Edit2, FileText, Plus } from 'lucide-react'
 import { overdueColor } from '@/components/ledger/AgingBar'
@@ -15,14 +15,24 @@ interface LedgerEventsTabProps {
   onRecordPayment: (orderId: string) => void
   onEditPayment: (paymentId: string) => void
   onInvoice: (items: LedgerItem[]) => void
+  /** האירועים שסומנו. נשמרים בדף הכרטסת, כדי שאפשר יהיה להדפיס אותם מ"דף חשבון" */
+  selected: Set<string>
+  onSelectedChange: Dispatch<SetStateAction<Set<string>>>
 }
 
 const smallBadge = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap'
 
 /** כל אירוע של הלקוח: כמה חויב, כמה שולם ובאילו תשלומים, מה נשאר ועד מתי */
-export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditPayment, onInvoice }: LedgerEventsTabProps) {
+export default function LedgerEventsTab({
+  ledger,
+  busy,
+  onRecordPayment,
+  onEditPayment,
+  onInvoice,
+  selected,
+  onSelectedChange: setSelected,
+}: LedgerEventsTabProps) {
   const [filter, setFilter] = useState<'all' | 'open'>('all')
-  const [selected, setSelected] = useState<Set<string>>(new Set())
   const [expanded, setExpanded] = useState<string | null>(null)
 
   const items = [...ledger.items].sort((a, b) => b.eventDate.localeCompare(a.eventDate))
@@ -93,6 +103,7 @@ export default function LedgerEventsTab({ ledger, busy, onRecordPayment, onEditP
             >
               נקה בחירה
             </button>
+            <span className="text-[11px] font-semibold text-zinc-500">להדפסה: &quot;דף חשבון&quot; למעלה</span>
           </div>
         )}
       </div>

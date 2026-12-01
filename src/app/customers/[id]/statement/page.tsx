@@ -13,33 +13,63 @@ import {
   type BusinessSettings,
   type LedgerCustomerRow,
 } from '@/components/ledger/ledgerData'
+import {
+  Amount,
+  BalanceAmount,
+  EventsDetailTable,
+  MovementsTable,
+  PaymentsDetailTable,
+} from '@/components/ledger/StatementSections'
 import { addDaysIso, formatDate, todayIso } from '@/utils/dates'
-import { formatMoney } from '@/utils/money'
 import { daysLabel, formatPaymentTerms, paymentMethodLabel, vatBreakdown } from '@/utils/ledger'
 
 interface PageProps {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ from?: string; to?: string }>
+  searchParams: Promise<{ view?: string; from?: string; to?: string; ids?: string }>
 }
+
+/**
+ * summary: דף חשבון מקוצר (יתרה, אירועים פתוחים ותשלומים אחרונים)
+ * ledger: כרטסת מלאה בטווח תאריכים — כל אירוע עם התשלומים שלו, כל תשלום ועל מה שולם, והתנועות
+ * events: רק האירועים שסומנו (או כולם), כל אחד עם התשלומים שלו
+ * payments: רשימת התשלומים
+ */
+type StatementView = 'summary' | 'ledger' | 'events' | 'payments'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
-/** סכום בטבלה: ltr כדי שסימן השקל יישאר במקומו */
-function Amount({ value, strong = false }: { value: number; strong?: boolean }) {
+const VIEW_TITLES: Record<StatementView, string> = {
+  summary: 'דף חשבון',
+  ledger: 'כרטסת לקוח',
+  events: 'פירוט אירועים',
+  payments: 'רשימת תשלומים',
+}
+
+function parseView(view: string | undefined, hasRange: boolean): StatementView {
+  if (view === 'ledger' || view === 'events' || view === 'payments' || view === 'summary') return view
+  // קישורים ישנים עם טווח תאריכים הדפיסו את תנועות התקופה
+  return hasRange ? 'ledger' : 'summary'
+}
+
+/** שורה בתיבת הסיכום שבראש הדף */
+function TotalLine({ label, children, strong = false }: { label: string; children: React.ReactNode; strong?: boolean }) {
   return (
-    <span dir="ltr" className={`font-mono tabular-nums whitespace-nowrap ${strong ? 'font-bold' : ''}`}>
-      {formatMoney(value)}
-    </span>
+    <div className={`flex items-center justify-between gap-4 ${strong ? 'text-sm font-bold' : 'text-xs font-semibold'}`}>
+      <span>{label}</span>
+      <span className={strong ? 'text-xl font-black' : ''}>{children}</span>
+    </div>
   )
 }
 
-/** דף חשבון ללקוח, להדפסה או לשמירה כ-PDF: אירועים פתוחים, תשלומים ויתרה */
+/** דף חשבון ללקוח, להדפסה או לשמירה כ-PDF: מקוצר, כרטסת מלאה, אירועים שנבחרו, או רשימת תשלומים */
 export default function CustomerStatementPage({ params, searchParams }: PageProps) {
   const { id } = use(params)
   const query = use(searchParams)
   const from = query.from && ISO_DATE.test(query.from) ? query.from : ''
   const to = query.to && ISO_DATE.test(query.to) ? query.to : ''
-  const fullStatement = !!(from || to)
+  const view = parseView(query.view, !!(from || to))
+  const ranged = view === 'ledger' && !!(from || to)
+  const selectedIds = useMemo(() => new Set((query.ids ?? '').split(',').filter(Boolean)), [query.ids])
 
   const supabase = createClient()
   const today = todayIso()
@@ -63,14 +93,15 @@ export default function CustomerStatementPage({ params, searchParams }: PageProp
   }, [supabase, id])
 
   const ledger = useMemo(
-    () => (row ? ledgerFor(row, { today, from: from || null, to: to || null }) : null),
-    [row, today, from, to]
+    () =>
+      row ? ledgerFor(row, { today, from: ranged ? from || null : null, to: ranged ? to || null : null }) : null,
+    [row, today, ranged, from, to]
   )
 
   // שם קובץ ה-PDF נלקח מכותרת המסמך
   useEffect(() => {
-    if (row) document.title = `דף חשבון - ${row.name} - ${formatDate(today).replace(/\//g, '-')}`
-  }, [row, today])
+    if (row) document.title = `${VIEW_TITLES[view]} - ${row.name} - ${formatDate(today).replace(/\//g, '-')}`
+  }, [row, today, view])
 
   if (loading) {
     return (
@@ -93,21 +124,44 @@ export default function CustomerStatementPage({ params, searchParams }: PageProp
   }
 
   const { summary } = ledger
-  const openItems = ledger.items
-    .filter((i) => i.inBalance && i.remaining > 0)
-    .sort((a, b) => a.due.dueDate.localeCompare(b.due.dueDate))
-  const recentFrom = addDaysIso(today, -90)
-  // תשלומים שנרשמו אוטומטית (תאריך משוער, בלי פרטים) לא מוצגים ללקוח כתשלומים שהתקבלו
-  const recentPayments = ledger.payments
-    .filter((p) => !p.isLegacy && p.date >= recentFrom)
-    .sort((a, b) => b.date.localeCompare(a.date))
-  const legacyIds = new Set(ledger.payments.filter((p) => p.isLegacy).map((p) => p.id))
-  const hasVat = ledger.items.some((i) => Number(i.order.vat_rate ?? 0) > 0)
+  const inRange = (date: string) => (!ranged || !from || date >= from) && (!ranged || !to || date <= to)
   const businessDetails = [
     settings.businessTaxId ? `${settings.taxStatus === 'licensed' ? 'ע.מ' : 'עוסק פטור'} ${settings.businessTaxId}` : null,
     settings.businessPhone || null,
     settings.businessEmail || null,
   ].filter(Boolean)
+
+  /* --------------------------- מה נכנס לכל תצוגה --------------------------- */
+
+  // דף מקוצר: אירועים פתוחים ותשלומים מ-90 הימים האחרונים. תשלומים שנרשמו אוטומטית
+  // (תאריך משוער, בלי פרטים) לא מוצגים ללקוח כתשלומים שהתקבלו
+  const openItems = ledger.items
+    .filter((i) => i.inBalance && i.remaining > 0)
+    .sort((a, b) => a.due.dueDate.localeCompare(b.due.dueDate))
+  const recentFrom = addDaysIso(today, -90)
+  const recentPayments = ledger.payments
+    .filter((p) => !p.isLegacy && p.date >= recentFrom)
+    .sort((a, b) => b.date.localeCompare(a.date))
+  const hasVat = ledger.items.some((i) => Number(i.order.vat_rate ?? 0) > 0)
+
+  // כרטסת מלאה: האירועים שהתקיימו בתקופה והתשלומים שהתקבלו בה, מהישן לחדש
+  const periodItems = ledger.items.filter((i) => inRange(i.eventDate))
+  const periodPayments = ledger.payments.filter((p) => inRange(p.date))
+  const debitSum = ledger.rows.reduce((sum, r) => sum + r.debit, 0)
+  const creditSum = ledger.rows.reduce((sum, r) => sum + r.credit, 0)
+
+  // אירועים: רק מה שסומן, ובלי סימון — הכל
+  const chosenItems = selectedIds.size > 0 ? ledger.items.filter((i) => selectedIds.has(i.id)) : ledger.items
+  const chosenTotal = chosenItems.reduce((sum, i) => sum + i.total, 0)
+  const chosenPaid = chosenItems.reduce((sum, i) => sum + i.paid, 0)
+  const chosenRemaining = chosenItems.reduce((sum, i) => sum + i.remaining, 0)
+  const chosenOverdue = chosenItems.filter((i) => i.state === 'overdue').reduce((sum, i) => sum + i.remaining, 0)
+
+  const allPaymentsTotal = ledger.payments.reduce((sum, p) => sum + p.amount, 0)
+
+  const showPaymentInstructions =
+    !!settings.paymentInstructions &&
+    (view === 'summary' || (view === 'ledger' && summary.netBalance > 0) || (view === 'events' && chosenRemaining > 0))
 
   return (
     <div className="min-h-screen bg-zinc-900 print:bg-white overflow-x-clip" dir="rtl">
@@ -147,11 +201,13 @@ export default function CustomerStatementPage({ params, searchParams }: PageProp
             </div>
           </div>
           <div className="text-left">
-            <p className="text-xl font-black">דף חשבון</p>
+            <p className="text-xl font-black">{VIEW_TITLES[view]}</p>
             <p className="text-xs font-semibold text-black/60 mt-1">הופק ב-{formatDate(today)}</p>
-            {fullStatement && (
+            {view === 'ledger' && (
               <p className="text-xs font-semibold text-black/60">
-                לתקופה {from ? formatDate(from) : 'מההתחלה'} – {to ? formatDate(to) : formatDate(today)}
+                {ranged
+                  ? `לתקופה ${from ? formatDate(from) : 'מההתחלה'} – ${to ? formatDate(to) : formatDate(today)}`
+                  : 'כל התקופה'}
               </p>
             )}
           </div>
@@ -169,176 +225,260 @@ export default function CustomerStatementPage({ params, searchParams }: PageProp
             {row.email && <p className="text-xs font-semibold text-black/70">{row.email}</p>}
             <p className="text-xs font-semibold text-black/70">תנאי תשלום: {formatPaymentTerms(row.payment_terms)}</p>
           </div>
+
           <div className="border-2 border-black rounded-xl p-4 space-y-2 self-start">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-sm font-bold">{summary.netBalance < 0 ? 'זכות לטובתכם' : 'יתרה לתשלום'}</span>
-              <span className="text-xl font-black">
-                <Amount value={Math.abs(summary.netBalance)} />
-              </span>
-            </div>
-            {summary.overdue > 0 && (
-              <div className="flex items-center justify-between gap-4 text-sm">
-                <span className="font-semibold">מתוכה שמועד תשלומה עבר</span>
-                <Amount value={summary.overdue} strong />
-              </div>
+            {view === 'summary' && (
+              <>
+                <TotalLine label={summary.netBalance < 0 ? 'זכות לטובתכם' : 'יתרה לתשלום'} strong>
+                  <Amount value={Math.abs(summary.netBalance)} />
+                </TotalLine>
+                {summary.overdue > 0 && (
+                  <TotalLine label="מתוכה שמועד תשלומה עבר">
+                    <Amount value={summary.overdue} strong />
+                  </TotalLine>
+                )}
+                {summary.unallocatedCredit > 0 && summary.netBalance >= 0 && (
+                  <TotalLine label="כולל קיזוז זכות">
+                    <Amount value={summary.unallocatedCredit} />
+                  </TotalLine>
+                )}
+              </>
             )}
-            {summary.unallocatedCredit > 0 && summary.netBalance >= 0 && (
-              <div className="flex items-center justify-between gap-4 text-xs text-black/70">
-                <span className="font-semibold">כולל קיזוז זכות</span>
-                <Amount value={summary.unallocatedCredit} />
-              </div>
+
+            {view === 'ledger' && (
+              <>
+                {ranged && from && (
+                  <TotalLine label="יתרת פתיחה">
+                    <BalanceAmount value={ledger.openingBalance} />
+                  </TotalLine>
+                )}
+                <TotalLine label={ranged ? 'חיובים בתקופה' : 'סה"כ חיובים'}>
+                  <Amount value={debitSum} />
+                </TotalLine>
+                <TotalLine label={ranged ? 'תשלומים בתקופה' : 'סה"כ תשלומים'}>
+                  <Amount value={creditSum} />
+                </TotalLine>
+                <div className="border-t border-black/30 pt-2">
+                  <TotalLine label={ranged ? 'יתרה לסוף התקופה' : 'יתרה כוללת'} strong>
+                    <BalanceAmount value={ledger.closingBalance} />
+                  </TotalLine>
+                </div>
+                {!ranged && summary.futureBilled > 0 && (
+                  <p className="text-[10px] font-semibold text-black/60">
+                    כולל חיובים של <Amount value={summary.futureBilled} /> על אירועים שעוד לא התקיימו
+                  </p>
+                )}
+                <div className="border-t border-black/30 pt-2 space-y-1">
+                  <TotalLine label={summary.netBalance < 0 ? 'זכות לטובתכם היום' : 'לתשלום היום'}>
+                    <Amount value={Math.abs(summary.netBalance)} strong />
+                  </TotalLine>
+                  {summary.overdue > 0 && (
+                    <TotalLine label="מתוכו שמועד תשלומו עבר">
+                      <Amount value={summary.overdue} strong />
+                    </TotalLine>
+                  )}
+                </div>
+              </>
+            )}
+
+            {view === 'events' && (
+              <>
+                <TotalLine label={chosenItems.length === 1 ? 'אירוע אחד' : `${chosenItems.length} אירועים`}>
+                  <Amount value={chosenTotal} />
+                </TotalLine>
+                <TotalLine label="שולם">
+                  <Amount value={chosenPaid} />
+                </TotalLine>
+                <div className="border-t border-black/30 pt-2">
+                  <TotalLine label="נותר לתשלום" strong>
+                    <Amount value={chosenRemaining} />
+                  </TotalLine>
+                </div>
+                {chosenOverdue > 0 && (
+                  <TotalLine label="מתוכו שמועד תשלומו עבר">
+                    <Amount value={chosenOverdue} strong />
+                  </TotalLine>
+                )}
+              </>
+            )}
+
+            {view === 'payments' && (
+              <>
+                <TotalLine
+                  label={ledger.payments.length === 1 ? 'תשלום אחד, סה"כ' : `${ledger.payments.length} תשלומים, סה"כ`}
+                  strong
+                >
+                  <Amount value={allPaymentsTotal} />
+                </TotalLine>
+                {summary.unallocatedCredit > 0 && (
+                  <TotalLine label="מתוכם שלא שויך לאירוע (זכות)">
+                    <Amount value={summary.unallocatedCredit} />
+                  </TotalLine>
+                )}
+              </>
             )}
           </div>
         </div>
 
-        {/* Open events */}
-        <section className="space-y-3">
-          <h2 className="text-base font-black">אירועים פתוחים לתשלום</h2>
-          {openItems.length === 0 ? (
-            <p className="text-sm font-semibold text-black/60">אין אירועים פתוחים לתשלום. תודה!</p>
-          ) : (
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="border-b-2 border-black text-right">
-                  <th className="py-2 pl-2 font-bold">תאריך</th>
-                  <th className="py-2 pl-2 font-bold">אירוע</th>
-                  <th className="py-2 pl-2 font-bold">חשבונית</th>
-                  <th className="py-2 pl-2 font-bold">סכום</th>
-                  <th className="py-2 pl-2 font-bold">שולם</th>
-                  <th className="py-2 pl-2 font-bold">יתרה</th>
-                  <th className="py-2 font-bold">לתשלום עד</th>
-                </tr>
-              </thead>
-              <tbody>
-                {openItems.map((item) => (
-                  <tr key={item.id} className="border-b border-black/15 break-inside-avoid">
-                    <td className="py-2 pl-2 whitespace-nowrap">{formatDate(item.eventDate)}</td>
-                    <td className="py-2 pl-2 font-semibold">{item.name}</td>
-                    <td className="py-2 pl-2 font-mono">{item.order.invoice_number ?? '—'}</td>
-                    <td className="py-2 pl-2">
-                      <Amount value={item.total} />
-                    </td>
-                    <td className="py-2 pl-2">
-                      <Amount value={item.paid} />
-                    </td>
-                    <td className="py-2 pl-2">
-                      <Amount value={item.remaining} strong />
-                    </td>
-                    <td className="py-2 whitespace-nowrap">
-                      {formatDate(item.due.dueDate)}
-                      {item.state === 'overdue' && (
-                        <span className="block text-[10px] font-bold">באיחור {daysLabel(item.daysOverdue)}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-black font-bold">
-                  <td className="py-2" colSpan={5}>
-                    סה&quot;כ יתרה על אירועים
-                  </td>
-                  <td className="py-2" colSpan={2}>
-                    <Amount value={summary.openBalance} strong />
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          )}
-          {hasVat && (
-            <p className="text-[10px] font-semibold text-black/60">
-              הסכומים כוללים מע&quot;מ. פירוט: לפני מע&quot;מ{' '}
-              <Amount value={openItems.reduce((s, i) => s + vatBreakdown(i.order, i.remaining).net, 0)} />, מע&quot;מ{' '}
-              <Amount value={openItems.reduce((s, i) => s + vatBreakdown(i.order, i.remaining).vat, 0)} />.
-            </p>
-          )}
-        </section>
-
-        {fullStatement ? (
-          <section className="space-y-3">
-            <h2 className="text-base font-black">תנועות בתקופה</h2>
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="border-b-2 border-black text-right">
-                  <th className="py-2 pl-2 font-bold">תאריך</th>
-                  <th className="py-2 pl-2 font-bold">פרטים</th>
-                  <th className="py-2 pl-2 font-bold">חובה</th>
-                  <th className="py-2 pl-2 font-bold">זכות</th>
-                  <th className="py-2 font-bold">יתרה</th>
-                </tr>
-              </thead>
-              <tbody>
-                {from && (
-                  <tr className="border-b border-black/15">
-                    <td className="py-2 pl-2">{formatDate(from)}</td>
-                    <td className="py-2 pl-2 font-bold" colSpan={3}>
-                      יתרת פתיחה
-                    </td>
-                    <td className="py-2">
-                      <Amount value={ledger.openingBalance} strong />
-                    </td>
-                  </tr>
-                )}
-                {ledger.rows.map((r) => (
-                  <tr key={r.key} className="border-b border-black/15 break-inside-avoid">
-                    <td className="py-2 pl-2 whitespace-nowrap">{formatDate(r.date)}</td>
-                    <td className="py-2 pl-2">
-                      <span className="font-semibold">
-                        {r.kind === 'order' ? r.description : legacyIds.has(r.refId) ? 'תשלום' : `תשלום · ${r.description}`}
-                      </span>
-                    </td>
-                    <td className="py-2 pl-2">{r.debit > 0 ? <Amount value={r.debit} /> : ''}</td>
-                    <td className="py-2 pl-2">{r.credit > 0 ? <Amount value={r.credit} /> : ''}</td>
-                    <td className="py-2">
-                      <Amount value={r.balance} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-black font-bold">
-                  <td className="py-2" colSpan={4}>
-                    יתרה לסוף התקופה
-                  </td>
-                  <td className="py-2">
-                    <Amount value={ledger.closingBalance} strong />
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </section>
-        ) : (
-          recentPayments.length > 0 && (
+        {/* ------------------------------ דף מקוצר ------------------------------ */}
+        {view === 'summary' && (
+          <>
             <section className="space-y-3">
-              <h2 className="text-base font-black">תשלומים שהתקבלו ב-90 הימים האחרונים</h2>
-              <table className="w-full border-collapse text-xs">
-                <thead>
-                  <tr className="border-b-2 border-black text-right">
-                    <th className="py-2 pl-2 font-bold">תאריך</th>
-                    <th className="py-2 pl-2 font-bold">אמצעי</th>
-                    <th className="py-2 pl-2 font-bold">אסמכתא</th>
-                    <th className="py-2 font-bold">סכום</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentPayments.map((p) => (
-                    <tr key={p.id} className="border-b border-black/15 break-inside-avoid">
-                      <td className="py-2 pl-2">{formatDate(p.date)}</td>
-                      <td className="py-2 pl-2">{paymentMethodLabel(p.method)}</td>
-                      <td className="py-2 pl-2 font-mono">{p.payment.reference ?? '—'}</td>
-                      <td className="py-2">
-                        <Amount value={p.amount} />
+              <h2 className="text-base font-black">אירועים פתוחים לתשלום</h2>
+              {openItems.length === 0 ? (
+                <p className="text-sm font-semibold text-black/60">אין אירועים פתוחים לתשלום. תודה!</p>
+              ) : (
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b-2 border-black text-right">
+                      <th className="py-2 pl-2 font-bold">תאריך</th>
+                      <th className="py-2 pl-2 font-bold">אירוע</th>
+                      <th className="py-2 pl-2 font-bold">חשבונית</th>
+                      <th className="py-2 pl-2 font-bold">סכום</th>
+                      <th className="py-2 pl-2 font-bold">שולם</th>
+                      <th className="py-2 pl-2 font-bold">יתרה</th>
+                      <th className="py-2 font-bold">לתשלום עד</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {openItems.map((item) => (
+                      <tr key={item.id} className="border-b border-black/15 break-inside-avoid">
+                        <td className="py-2 pl-2 whitespace-nowrap">{formatDate(item.eventDate)}</td>
+                        <td className="py-2 pl-2 font-semibold">{item.name}</td>
+                        <td className="py-2 pl-2 font-mono">{item.order.invoice_number ?? '—'}</td>
+                        <td className="py-2 pl-2">
+                          <Amount value={item.total} />
+                        </td>
+                        <td className="py-2 pl-2">
+                          <Amount value={item.paid} />
+                        </td>
+                        <td className="py-2 pl-2">
+                          <Amount value={item.remaining} strong />
+                        </td>
+                        <td className="py-2 whitespace-nowrap">
+                          {formatDate(item.due.dueDate)}
+                          {item.state === 'overdue' && (
+                            <span className="block text-[10px] font-bold">באיחור {daysLabel(item.daysOverdue)}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {/* שורה רגילה ולא tfoot, כדי ש-Chrome לא יחזור עליה בתחתית כל עמוד */}
+                    <tr className="border-t-2 border-black font-bold break-inside-avoid">
+                      <td className="py-2" colSpan={5}>
+                        סה&quot;כ יתרה על אירועים
+                      </td>
+                      <td className="py-2" colSpan={2}>
+                        <Amount value={summary.openBalance} strong />
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              )}
+              {hasVat && (
+                <p className="text-[10px] font-semibold text-black/60">
+                  הסכומים כוללים מע&quot;מ. פירוט: לפני מע&quot;מ{' '}
+                  <Amount value={openItems.reduce((s, i) => s + vatBreakdown(i.order, i.remaining).net, 0)} />, מע&quot;מ{' '}
+                  <Amount value={openItems.reduce((s, i) => s + vatBreakdown(i.order, i.remaining).vat, 0)} />.
+                </p>
+              )}
             </section>
-          )
+
+            {recentPayments.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="text-base font-black">תשלומים שהתקבלו ב-90 הימים האחרונים</h2>
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b-2 border-black text-right">
+                      <th className="py-2 pl-2 font-bold">תאריך</th>
+                      <th className="py-2 pl-2 font-bold">אמצעי</th>
+                      <th className="py-2 pl-2 font-bold">אסמכתא</th>
+                      <th className="py-2 font-bold">סכום</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentPayments.map((p) => (
+                      <tr key={p.id} className="border-b border-black/15 break-inside-avoid">
+                        <td className="py-2 pl-2">{formatDate(p.date)}</td>
+                        <td className="py-2 pl-2">{paymentMethodLabel(p.method)}</td>
+                        <td className="py-2 pl-2 font-mono">{p.payment.reference ?? '—'}</td>
+                        <td className="py-2">
+                          <Amount value={p.amount} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+          </>
         )}
 
-        {settings.paymentInstructions && (
-          <section className="border-t border-black/20 pt-4 space-y-1">
+        {/* ----------------------------- כרטסת מלאה ----------------------------- */}
+        {view === 'ledger' && (
+          <>
+            <section className="space-y-3">
+              <h2 className="text-base font-black">פירוט לפי אירוע</h2>
+              <p className="text-[11px] font-semibold text-black/60 -mt-1">
+                כל אירוע{ranged ? ' שהתקיים בתקופה' : ''}, ומתחתיו כל תשלום ששולם עליו.
+              </p>
+              {periodItems.length === 0 ? (
+                <p className="text-sm font-semibold text-black/60">אין אירועים{ranged ? ' בתקופה' : ''}.</p>
+              ) : (
+                <EventsDetailTable items={periodItems} />
+              )}
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-base font-black">פירוט תשלומים</h2>
+              <p className="text-[11px] font-semibold text-black/60 -mt-1">
+                כל תשלום{ranged ? ' שהתקבל בתקופה' : ''}, ועל אילו אירועים התחלק.
+              </p>
+              {periodPayments.length === 0 ? (
+                <p className="text-sm font-semibold text-black/60">לא התקבלו תשלומים{ranged ? ' בתקופה' : ''}.</p>
+              ) : (
+                <PaymentsDetailTable payments={periodPayments} />
+              )}
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-base font-black">תנועות ויתרה מצטברת</h2>
+              <MovementsTable ledger={ledger} from={ranged ? from : ''} ranged={ranged} />
+            </section>
+          </>
+        )}
+
+        {/* ------------------------------- אירועים ------------------------------- */}
+        {view === 'events' && (
+          <section className="space-y-3">
+            <h2 className="text-base font-black">
+              {selectedIds.size > 0 ? 'האירועים שנבחרו' : 'כל האירועים'}
+            </h2>
+            {chosenItems.length === 0 ? (
+              <p className="text-sm font-semibold text-black/60">האירועים שנבחרו לא נמצאו.</p>
+            ) : (
+              <EventsDetailTable items={chosenItems} />
+            )}
+            {chosenItems.some((i) => Number(i.order.vat_rate ?? 0) > 0) && (
+              <p className="text-[10px] font-semibold text-black/60">הסכומים כוללים מע&quot;מ.</p>
+            )}
+          </section>
+        )}
+
+        {/* ------------------------------- תשלומים ------------------------------- */}
+        {view === 'payments' && (
+          <section className="space-y-3">
+            <h2 className="text-base font-black">כל התשלומים</h2>
+            {ledger.payments.length === 0 ? (
+              <p className="text-sm font-semibold text-black/60">עדיין לא נרשמו תשלומים.</p>
+            ) : (
+              <PaymentsDetailTable payments={ledger.payments} />
+            )}
+          </section>
+        )}
+
+        {showPaymentInstructions && (
+          <section className="border-t border-black/20 pt-4 space-y-1 break-inside-avoid">
             <h2 className="text-sm font-black">אמצעי תשלום</h2>
             <p className="text-xs font-semibold whitespace-pre-line">{settings.paymentInstructions}</p>
           </section>
