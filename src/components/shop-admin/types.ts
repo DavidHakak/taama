@@ -76,6 +76,47 @@ export interface Customer {
   phone: string | null
 }
 
+/** A registered account, with its installed-app and push status. */
+export interface RegisteredUser extends Customer {
+  /** null = never opened the installed app (since tracking began). */
+  app: {
+    platforms: ('ios' | 'android' | 'desktop')[]
+    devices: number
+    firstSeenAt: string
+    lastSeenAt: string
+  } | null
+  /** Devices with push turned on. */
+  pushDevices: number
+  /** Turned off the "personal messages" topic in their account. */
+  personalOptOut: boolean
+  /** Turned off general broadcasts in their account. */
+  broadcastOptOut: boolean
+}
+
+/** Someone the broadcast composer can reach: not blocked, push on somewhere. */
+export interface PushRecipient {
+  id: string
+  name: string
+  phone: string | null
+  email: string
+  isStaff: boolean
+  pushDevices: number
+  hasApp: boolean
+  personalOptOut: boolean
+  broadcastOptOut: boolean
+}
+
+/** Install and push counts for customers (staff excluded). */
+export interface RegisteredUsersStats {
+  customers: number
+  customersWithApp: number
+  customersWithPush: number
+  /** Installed-app devices of customers and of guests who never logged in. */
+  appDevices: number
+  guestAppDevices: number
+  activeAppDevices30d: number
+}
+
 export interface Promotion {
   id: string
   name: string

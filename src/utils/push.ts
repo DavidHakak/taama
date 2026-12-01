@@ -1,6 +1,6 @@
 import webpush from 'web-push'
 import { db } from '@/db'
-import { notificationPreferences, profiles, pushSubscriptions } from '@/db/schema'
+import { appInstalls, notificationPreferences, profiles, pushSubscriptions } from '@/db/schema'
 import { and, eq, inArray, isNull, or, type SQL } from 'drizzle-orm'
 
 export interface PushPayload {
@@ -102,6 +102,7 @@ export async function sendToSubscriptions(
 
 const SUBSCRIPTION_COLUMNS = {
   id: pushSubscriptions.id,
+  userId: pushSubscriptions.user_id,
   endpoint: pushSubscriptions.endpoint,
   p256dh: pushSubscriptions.p256dh,
   auth: pushSubscriptions.auth,
@@ -128,6 +129,7 @@ export type NotificationAudience = 'everyone' | 'staff' | 'admins' | 'self'
 export type NotificationTopic =
   | 'event_opened'
   | 'broadcast'
+  | 'personal'
   | 'order_confirmation'
   | 'new_order'
   | 'task_reminder'
@@ -156,6 +158,12 @@ export const NOTIFICATION_TOPICS: Record<NotificationTopic, NotificationTopicDef
     audience: 'everyone',
     label: 'הודעות ועדכונים',
     description: 'הודעות כלליות שנשלחות מהמערכת, כמו מבצעים ושינויים.',
+  },
+  personal: {
+    topic: 'personal',
+    audience: 'self',
+    label: 'הודעות אישיות',
+    description: 'הודעה שצוות טעמא שולח אליך בלבד, למשל לגבי הזמנה שלך.',
   },
   order_confirmation: {
     topic: 'order_confirmation',
@@ -190,29 +198,44 @@ export function isNotificationTopic(value: unknown): value is NotificationTopic 
   return typeof value === 'string' && value in NOTIFICATION_TOPICS
 }
 
-function audienceCondition(audience: NotificationAudience, userId?: string): SQL | undefined {
+function audienceCondition(audience: NotificationAudience): SQL | undefined {
   switch (audience) {
     case 'admins':
       return eq(profiles.is_admin, true)
     case 'staff':
       return or(eq(profiles.is_approved, true), eq(profiles.is_admin, true))
+    // `self` is narrowed by the required `userIds` filter instead.
     case 'self':
-      // Guarded by the caller; a missing id must select nobody, never everybody.
-      return eq(profiles.id, userId ?? '00000000-0000-0000-0000-000000000000')
     case 'everyone':
       return undefined
   }
 }
 
+/** Narrows who a topic reaches; it can never widen the topic's audience. */
+export interface RecipientFilter {
+  /** Only these accounts. Required for a `self` topic. */
+  userIds?: string[]
+  /** Only accounts that have opened the installed app on some device. */
+  appOnly?: boolean
+}
+
 /**
- * Devices that should receive `topic`, after both the audience rule and the
- * recipient's own opt-out are applied.
+ * Devices that should receive `topic`, after the audience rule, the
+ * recipient's own opt-out and the optional filter are applied.
  *
- * `userId` is required for a `self` topic and ignored for the rest.
+ * A `self` topic needs the user (an id, or `userIds`); without one it reaches
+ * nobody, never everybody.
  */
-export async function getSubscriptionsForTopic(topic: NotificationTopic, userId?: string) {
+export async function getSubscriptionsForTopic(
+  topic: NotificationTopic,
+  recipients?: string | RecipientFilter
+) {
   const { audience } = NOTIFICATION_TOPICS[topic]
-  if (audience === 'self' && !userId) return []
+  const filter: RecipientFilter =
+    typeof recipients === 'string' ? { userIds: [recipients] } : recipients ?? {}
+
+  if (filter.userIds && filter.userIds.length === 0) return []
+  if (audience === 'self' && !filter.userIds) return []
 
   return db
     .select(SUBSCRIPTION_COLUMNS)
@@ -230,7 +253,14 @@ export async function getSubscriptionsForTopic(topic: NotificationTopic, userId?
     .where(
       and(
         eq(profiles.is_blocked, false),
-        audienceCondition(audience, userId),
+        audienceCondition(audience),
+        filter.userIds ? inArray(pushSubscriptions.user_id, filter.userIds) : undefined,
+        filter.appOnly
+          ? inArray(
+              pushSubscriptions.user_id,
+              db.select({ userId: appInstalls.user_id }).from(appInstalls)
+            )
+          : undefined,
         or(isNull(notificationPreferences.enabled), eq(notificationPreferences.enabled, true))
       )
     )

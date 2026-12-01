@@ -5,23 +5,43 @@ import { profiles } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { createClient as createSupabaseServerClient } from '@/utils/supabase/server'
 import { getSubscriptionsForTopic, sendToSubscriptions } from '@/utils/push'
+import { validatePushMessage, type PushMessageInput } from '@/utils/push-message'
 
-export interface BroadcastInput {
-  title: string
-  body: string
-  ctaLabel: string
-  /** In-app destination, e.g. "/", "/my-account". */
-  url: string
+export type BroadcastInput = PushMessageInput
+
+/**
+ * Who a staff message goes to.
+ *
+ * - `all`      – everyone who left general messages on.
+ * - `app`      – the same, but only accounts that opened the installed app.
+ * - `selected` – hand-picked accounts, as a personal message: it honours the
+ *                customer's "personal messages" switch, not the general one.
+ */
+export type BroadcastAudience =
+  | { kind: 'all' }
+  | { kind: 'app' }
+  | { kind: 'selected'; userIds: string[] }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const MAX_SELECTED = 1000
+
+const NOBODY_REACHABLE: Record<BroadcastAudience['kind'], string> = {
+  all: 'אין לקוחות שהפעילו התראות',
+  app: 'אין לקוחות עם האפליקציה שהפעילו התראות',
+  selected: 'אף אחד מהלקוחות שנבחרו לא יכול לקבל הודעות כרגע',
 }
 
 /**
- * Sends a free-form push to every opted-in customer.
+ * Sends a free-form push from staff to customers.
  *
- * The blast radius is every customer at once, so this verifies approved-staff
- * membership itself instead of trusting the middleware, and refuses anything
- * but an in-app relative path as the destination.
+ * The blast radius can be every customer at once, so this verifies
+ * approved-staff membership itself instead of trusting the middleware, and
+ * refuses anything but an in-app relative path as the destination.
  */
-export async function sendCustomBroadcast(input: BroadcastInput) {
+export async function sendCustomBroadcast(
+  input: BroadcastInput,
+  audience: BroadcastAudience = { kind: 'all' }
+) {
   try {
     const supabase = await createSupabaseServerClient()
     const {
@@ -42,29 +62,30 @@ export async function sendCustomBroadcast(input: BroadcastInput) {
       return { success: false, error: 'אין הרשאה לשלוח הודעות' }
     }
 
-    const title = input.title?.trim()
-    const body = input.body?.trim()
-    const ctaLabel = input.ctaLabel?.trim() || 'פתיחה'
-    const url = input.url?.trim() || '/'
+    const validated = validatePushMessage(input)
+    if (!validated.ok) return { success: false, error: validated.error }
+    const { title, body, ctaLabel, url } = validated.message
 
-    if (!title) return { success: false, error: 'יש להזין כותרת' }
-    if (!body) return { success: false, error: 'יש להזין תוכן להודעה' }
-
-    // Only same-origin, relative paths. A `//host` or `https://` would send
-    // customers off the site straight from a notification tap.
-    if (!url.startsWith('/') || url.startsWith('//')) {
-      return { success: false, error: 'כתובת היעד חייבת להיות נתיב פנימי (מתחיל ב-/)' }
+    let subscriptions
+    if (audience?.kind === 'selected') {
+      const userIds = Array.isArray(audience.userIds)
+        ? [...new Set(audience.userIds.filter((id) => typeof id === 'string' && UUID_RE.test(id)))]
+        : []
+      if (userIds.length === 0) return { success: false, error: 'יש לבחור לפחות לקוח אחד' }
+      if (userIds.length > MAX_SELECTED) {
+        return { success: false, error: `אפשר לבחור עד ${MAX_SELECTED} לקוחות בהודעה אחת` }
+      }
+      subscriptions = await getSubscriptionsForTopic('personal', { userIds })
+    } else if (audience?.kind === 'app') {
+      subscriptions = await getSubscriptionsForTopic('broadcast', { appOnly: true })
+    } else if (audience?.kind === 'all') {
+      subscriptions = await getSubscriptionsForTopic('broadcast')
+    } else {
+      return { success: false, error: 'קהל יעד לא תקין' }
     }
 
-    // Android caps the visible title/body; keep them within a sane range so the
-    // notification is not silently truncated mid-word.
-    if (title.length > 80) return { success: false, error: 'הכותרת ארוכה מדי (עד 80 תווים)' }
-    if (body.length > 300) return { success: false, error: 'התוכן ארוך מדי (עד 300 תווים)' }
-    if (ctaLabel.length > 24) return { success: false, error: 'טקסט הכפתור ארוך מדי (עד 24 תווים)' }
-
-    const subscriptions = await getSubscriptionsForTopic('broadcast')
     if (subscriptions.length === 0) {
-      return { success: false, error: 'אין לקוחות שהפעילו התראות' }
+      return { success: false, error: NOBODY_REACHABLE[audience.kind] }
     }
 
     const result = await sendToSubscriptions(subscriptions, {
@@ -77,7 +98,17 @@ export async function sendCustomBroadcast(input: BroadcastInput) {
       tag: `taama-broadcast-${Date.now()}`,
     })
 
-    return { success: true, sent: result.sent, failed: result.failed, devices: subscriptions.length }
+    if (result.sent === 0) {
+      return { success: false, error: 'ההודעה לא הגיעה לאף מכשיר. ייתכן שהלקוחות הסירו את ההתראות.' }
+    }
+
+    return {
+      success: true,
+      sent: result.sent,
+      failed: result.failed,
+      devices: subscriptions.length,
+      recipients: new Set(subscriptions.map((s) => s.userId)).size,
+    }
   } catch (err) {
     console.error('Error sending broadcast:', err)
     return {
