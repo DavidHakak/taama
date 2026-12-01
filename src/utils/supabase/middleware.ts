@@ -80,7 +80,9 @@ export async function updateSession(request: NextRequest) {
     path.startsWith('/shopping-list') ||
     path.startsWith('/analytics') ||
     path.startsWith('/tasks') ||
-    path.startsWith('/broadcast')
+    path.startsWith('/broadcast') ||
+    path.startsWith('/reports') ||
+    path.startsWith('/billing-settings')
 
   // Define protected B2C shop routes
   const isProtectedShopRoute =

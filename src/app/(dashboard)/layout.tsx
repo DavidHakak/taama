@@ -29,8 +29,85 @@ import {
   ListTodo,
   Megaphone,
   UserCog,
+  type LucideIcon,
 } from 'lucide-react'
 import React from 'react'
+
+interface NavItem {
+  name: string
+  href: string
+  icon: LucideIcon
+  /** מוצג רק למנהלים */
+  adminOnly?: boolean
+}
+
+interface NavSection {
+  key: string
+  title: string
+  /** נתיבים שפותחים את הקבוצה אוטומטית כשנמצאים בהם */
+  prefixes: string[]
+  items: NavItem[]
+}
+
+// קבוצות התפריט: מקור אחד לפריטים, לכותרות ולנתיבים שפותחים כל קבוצה
+const NAV_SECTIONS: NavSection[] = [
+  {
+    key: 'catering',
+    title: 'קייטרינג',
+    prefixes: ['/orders', '/customers', '/dishes', '/ingredients'],
+    items: [
+      { name: 'הזמנות ואירועים', href: '/orders', icon: ClipboardList },
+      { name: 'לקוחות', href: '/customers', icon: Users },
+      { name: 'מנות ומתכונים', href: '/dishes', icon: UtensilsCrossed },
+      { name: 'רכיבים ומלאי', href: '/ingredients', icon: Beef },
+    ],
+  },
+  {
+    key: 'shabbat',
+    title: 'חנות שבת',
+    prefixes: ['/shop-admin'],
+    items: [
+      { name: 'הזמנות חנות', href: '/shop-admin/orders', icon: ShoppingBag },
+      { name: 'ניהול מוצרים', href: '/shop-admin/products', icon: Tag },
+      { name: 'ניהול מבצעים', href: '/shop-admin/promotions', icon: Percent },
+      { name: 'קודי קופון', href: '/shop-admin/coupons', icon: Gift },
+      { name: 'אירועי מכירה', href: '/shop-admin/events', icon: Calendar },
+      { name: 'לקוחות', href: '/shop-admin/customers', icon: Users },
+      { name: 'הגדרות חנות', href: '/shop-admin/settings', icon: Settings },
+    ],
+  },
+  {
+    key: 'procurement',
+    title: 'רכש משותף',
+    prefixes: ['/shopping-list'],
+    items: [{ name: 'ריכוז קניות מאוחד', href: '/shopping-list', icon: ClipboardList }],
+  },
+  {
+    key: 'management',
+    title: 'ניהול',
+    prefixes: ['/users', '/registered-users', '/tasks', '/broadcast', '/billing-settings'],
+    items: [
+      { name: 'ניהול משתמשים', href: '/users', icon: User, adminOnly: true },
+      { name: 'משתמשים רשומים וחסימות', href: '/registered-users', icon: UserCog },
+      { name: 'ניהול משימות', href: '/tasks', icon: ListTodo },
+      { name: 'שליחת הודעות ללקוחות', href: '/broadcast', icon: Megaphone },
+    ],
+  },
+  {
+    key: 'analytics',
+    title: 'אנליטיקות ודוחות',
+    prefixes: ['/analytics', '/reports'],
+    items: [{ name: 'אנליטיקות וסטטיסטיקות', href: '/analytics', icon: TrendingUp }],
+  },
+]
+
+/** כל הקבוצות סגורות, ואופציונלית קבוצה אחת פתוחה */
+const accordionState = (openKey?: string | null): Record<string, boolean> =>
+  Object.fromEntries(NAV_SECTIONS.map((s) => [s.key, s.key === openKey]))
+
+// מיפוי הנתיב הנוכחי לקבוצת התפריט אליה הוא שייך
+const sectionForPath = (path: string): string | null =>
+  NAV_SECTIONS.find((s) => s.prefixes.some((p) => path.startsWith(p)))?.key ?? null
 
 export default function DashboardLayout({
   children,
@@ -50,46 +127,17 @@ export default function DashboardLayout({
   const [showIOSInstruction, setShowIOSInstruction] = useState(false)
 
   // Accordion open states (all closed by default)
-  const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>({
-    catering: false,
-    shabbat: false,
-    procurement: false,
-    management: false,
-  })
+  const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>(() => accordionState())
 
   const toggleAccordion = (key: string) => {
-    setOpenAccordions((prev) => {
-      const isCurrentlyOpen = !!prev[key]
-      return {
-        catering: false,
-        shabbat: false,
-        procurement: false,
-        management: false,
-        [key]: !isCurrentlyOpen,
-      }
-    })
-  }
-
-  // מיפוי הנתיב הנוכחי לקבוצת התפריט אליה הוא שייך
-  const sectionForPath = (path: string): string | null => {
-    if (['/ingredients', '/dishes', '/orders', '/customers'].some((p) => path.startsWith(p))) return 'catering'
-    if (path.startsWith('/shop-admin')) return 'shabbat'
-    if (path.startsWith('/shopping-list')) return 'procurement'
-    if (['/users', '/registered-users', '/tasks', '/broadcast', '/analytics'].some((p) => path.startsWith(p))) return 'management'
-    return null
+    setOpenAccordions((prev) => accordionState(prev[key] ? null : key))
   }
 
   // פתיחה אוטומטית של הקבוצה שאליה שייך הדף הנוכחי, כדי שיהיה ברור היכן נמצאים
   useEffect(() => {
     const key = sectionForPath(pathname)
     if (key) {
-      setOpenAccordions({
-        catering: false,
-        shabbat: false,
-        procurement: false,
-        management: false,
-        [key]: true,
-      })
+      setOpenAccordions(accordionState(key))
     }
   }, [pathname])
 
@@ -168,43 +216,11 @@ export default function DashboardLayout({
     router.refresh()
   }
 
-  const cateringItems = [
-    { name: 'הזמנות ואירועים', href: '/orders', icon: ClipboardList },
-    { name: 'לקוחות', href: '/customers', icon: Users },
-    { name: 'מנות ומתכונים', href: '/dishes', icon: UtensilsCrossed },
-    { name: 'רכיבים ומלאי', href: '/ingredients', icon: Beef },
-  ]
-
-  const shabbatItems = [
-    { name: 'הזמנות חנות', href: '/shop-admin/orders', icon: ShoppingBag },
-    { name: 'ניהול מוצרים', href: '/shop-admin/products', icon: Tag },
-    { name: 'ניהול מבצעים', href: '/shop-admin/promotions', icon: Percent },
-    { name: 'קודי קופון', href: '/shop-admin/coupons', icon: Gift },
-    { name: 'אירועי מכירה', href: '/shop-admin/events', icon: Calendar },
-    { name: 'לקוחות', href: '/shop-admin/customers', icon: Users },
-    { name: 'הגדרות חנות', href: '/shop-admin/settings', icon: Settings },
-  ]
-
-  const procurementItems = [
-    { name: 'ריכוז קניות מאוחד', href: '/shopping-list', icon: ClipboardList },
-  ]
-
-  const managementItems = [
-    ...(isAdmin ? [{ name: 'ניהול משתמשים', href: '/users', icon: User }] : []),
-    { name: 'משתמשים רשומים וחסימות', href: '/registered-users', icon: UserCog },
-    { name: 'ניהול משימות', href: '/tasks', icon: ListTodo },
-    { name: 'שליחת הודעות ללקוחות', href: '/broadcast', icon: Megaphone },
-    { name: 'אנליטיקות וסטטיסטיקות', href: '/analytics', icon: TrendingUp },
-  ]
-
-  const renderAccordionSection = (
-    key: string,
-    title: string,
-    items: { name: string; href: string; icon: any }[],
-    isOpen: boolean,
-    onToggle: () => void,
-    isMobile: boolean = false
-  ) => {
+  const renderAccordionSection = (section: NavSection, isMobile: boolean = false) => {
+    const { key, title } = section
+    const items = section.items.filter((item) => !item.adminOnly || isAdmin)
+    const isOpen = !!openAccordions[key]
+    const onToggle = () => toggleAccordion(key)
     if (items.length === 0) return null
 
     return (
@@ -276,10 +292,7 @@ export default function DashboardLayout({
           </Link>
 
           {/* Accordion sections */}
-          {renderAccordionSection('catering', 'קייטרינג', cateringItems, openAccordions.catering, () => toggleAccordion('catering'))}
-          {renderAccordionSection('shabbat', 'חנות שבת', shabbatItems, openAccordions.shabbat, () => toggleAccordion('shabbat'))}
-          {renderAccordionSection('procurement', 'רכש משותף', procurementItems, openAccordions.procurement, () => toggleAccordion('procurement'))}
-          {renderAccordionSection('management', 'ניהול ואנליטיקות', managementItems, openAccordions.management, () => toggleAccordion('management'))}
+          {NAV_SECTIONS.map((section) => renderAccordionSection(section))}
 
           {/* Go to storefront */}
           <Link
@@ -360,10 +373,7 @@ export default function DashboardLayout({
             </Link>
 
             {/* Accordion sections */}
-            {renderAccordionSection('catering', 'קייטרינג', cateringItems, openAccordions.catering, () => toggleAccordion('catering'), true)}
-            {renderAccordionSection('shabbat', 'חנות שבת', shabbatItems, openAccordions.shabbat, () => toggleAccordion('shabbat'), true)}
-            {renderAccordionSection('procurement', 'רכש משותף', procurementItems, openAccordions.procurement, () => toggleAccordion('procurement'), true)}
-            {renderAccordionSection('management', 'ניהול ואנליטיקות', managementItems, openAccordions.management, () => toggleAccordion('management'), true)}
+            {NAV_SECTIONS.map((section) => renderAccordionSection(section, true))}
 
             {/* Go to storefront */}
             <Link
