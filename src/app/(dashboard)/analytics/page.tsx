@@ -52,6 +52,8 @@ export default async function AnalyticsPage() {
       quotePortionDiscount: orders.quote_portion_discount,
       quoteGlobalDiscount: orders.quote_global_discount,
       quoteDeliveryPrice: orders.quote_delivery_price,
+      vatRate: orders.vat_rate,
+      pricesIncludeVat: orders.prices_include_vat,
       status: orders.status,
       eventDate: orders.event_date,
       actualCost: orders.actual_cost,
@@ -162,7 +164,10 @@ export default async function AnalyticsPage() {
 
     const finalPortionPrice = basePrice + (hasStarters ? startersExtra : 0) - portionDiscount
     const portionsTotal = finalPortionPrice * portionsCount
-    return portionsTotal - globalDiscount + deliveryPrice
+    const revenue = portionsTotal - globalDiscount + deliveryPrice
+    // הכנסה לפני מע"מ: כשהמחירים שהוזנו כוללים מע"מ, מוציאים אותו (לעוסק פטור vat_rate=0)
+    const vatRate = Number(order.vatRate ?? 0)
+    return vatRate > 0 && order.pricesIncludeVat !== false ? revenue / (1 + vatRate / 100) : revenue
   }
 
   // --- Process Analytics & Stats ---

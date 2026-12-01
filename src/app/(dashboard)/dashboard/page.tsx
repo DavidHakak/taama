@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { aggregateOrderIngredients, countSplitCourses, DISH_COMPONENTS_SELECT, dishServedPortions } from '@/utils/costing'
 import { formatDate } from '@/utils/dates'
+import CollectionsCard from '@/components/ledger/CollectionsCard'
 import {
   TrendingUp,
   Beef,
@@ -54,6 +55,8 @@ interface Order {
   quote_delivery_type?: string
   quote_delivery_price?: number
   actual_cost?: number
+  vat_rate?: number | string | null
+  prices_include_vat?: boolean | null
   order_dishes: OrderDish[]
 }
 
@@ -89,6 +92,8 @@ export default function DashboardPage() {
             quote_delivery_type,
             quote_delivery_price,
             actual_cost,
+            vat_rate,
+            prices_include_vat,
             order_dishes (
               dishes (
                 id,
@@ -165,7 +170,9 @@ export default function DashboardPage() {
     const finalPortionPrice = basePrice + (hasStarters ? startersExtra : 0) - portionDiscount
     const portionsTotal = finalPortionPrice * portionsCount
     const revenue = portionsTotal - globalDiscount
-    return revenue
+    // הכנסה לפני מע"מ: כשהמחירים שהוזנו כוללים מע"מ, מוציאים אותו (לעוסק פטור vat_rate=0)
+    const vatRate = Number(order.vat_rate ?? 0)
+    return vatRate > 0 && order.prices_include_vat !== false ? revenue / (1 + vatRate / 100) : revenue
   }
 
   // Analytics Calculations (Include Confirmed, Completed, and Paid orders)
@@ -345,6 +352,8 @@ export default function DashboardPage() {
           ייצוא תפריט ללקוחות
         </Link>
       </div>
+
+      <CollectionsCard />
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 text-right">

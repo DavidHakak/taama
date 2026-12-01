@@ -29,6 +29,9 @@ import {
   ListTodo,
   Megaphone,
   UserCog,
+  HandCoins,
+  ReceiptText,
+  Settings2,
   type LucideIcon,
 } from 'lucide-react'
 import React from 'react'
@@ -91,13 +94,18 @@ const NAV_SECTIONS: NavSection[] = [
       { name: 'משתמשים רשומים וחסימות', href: '/registered-users', icon: UserCog },
       { name: 'ניהול משימות', href: '/tasks', icon: ListTodo },
       { name: 'שליחת הודעות ללקוחות', href: '/broadcast', icon: Megaphone },
+      { name: 'הגדרות עסק ומע"מ', href: '/billing-settings', icon: Settings2, adminOnly: true },
     ],
   },
   {
     key: 'analytics',
     title: 'אנליטיקות ודוחות',
     prefixes: ['/analytics', '/reports'],
-    items: [{ name: 'אנליטיקות וסטטיסטיקות', href: '/analytics', icon: TrendingUp }],
+    items: [
+      { name: 'אנליטיקות וסטטיסטיקות', href: '/analytics', icon: TrendingUp },
+      { name: 'חובות וגבייה', href: '/reports/receivables', icon: HandCoins },
+      { name: 'יומן תקבולים', href: '/reports/payments', icon: ReceiptText },
+    ],
   },
 ]
 
