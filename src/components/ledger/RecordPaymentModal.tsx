@@ -84,7 +84,11 @@ function RecordPaymentDialog({
   const today = todayIso()
   const editing = paymentId ? ledger.payments.find((p) => p.id === paymentId) ?? null : null
   const openItems = useMemo(() => openItemsForAllocation(ledger, paymentId), [ledger, paymentId])
-  const focusItem = focusOrderId ? openItems.find((o) => o.orderId === focusOrderId) ?? null : null
+  // תשלום על אירוע מסוים — או עריכה של תשלום שכולו הלך לאירוע אחד (למשל תשלום היסטורי):
+  // האירוע הזה נשאר במוקד כשמשנים את הסכום
+  const focusId =
+    focusOrderId ?? (editing && editing.allocations.length === 1 ? editing.allocations[0].orderId : null)
+  const focusItem = focusId ? openItems.find((o) => o.orderId === focusId) ?? null : null
 
   const currentItems = openItems.filter((o) => !o.item.isFuture || o.item.state === 'overdue')
   const futureItems = openItems.filter((o) => o.item.isFuture && o.item.state !== 'overdue')
@@ -126,8 +130,8 @@ function RecordPaymentDialog({
   const [notes, setNotes] = useState(editing?.payment.notes ?? '')
   const [lines, setLines] = useState<Record<string, string>>(initialLines)
   // החלוקה מתעדכנת אוטומטית לפי הסכום (גם כשמקלידים סכום חלקי לאירוע מסוים),
-  // עד שהמשתמש עורך שורה בעצמו. בעריכת תשלום שומרים את החלוקה שנשמרה
-  const [manualLines, setManualLines] = useState(!!editing)
+  // עד שהמשתמש עורך שורה בעצמו. תשלום שהתחלק בין כמה אירועים שומר את החלוקה שנשמרה
+  const [manualLines, setManualLines] = useState(!!editing && !focusItem)
   const [showFuture, setShowFuture] = useState(openItems.some((o) => o.item.isFuture && toAgorot(lines[o.orderId] || 0) > 0))
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
