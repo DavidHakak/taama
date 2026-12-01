@@ -2,9 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { aggregateOrderIngredients, DISH_COMPONENTS_SELECT } from "@/utils/costing";
-import { formatDate } from "@/utils/dates";
+import { formatDate, todayIso } from "@/utils/dates";
+import { formatMoney, toAgorot } from "@/utils/money";
+import { orderDueDate, paymentState, type LedgerItem } from "@/utils/ledger";
+import Money from "@/components/ledger/Money";
+import PaymentStateBadge from "@/components/ledger/PaymentStateBadge";
 import {
   ClipboardList,
   Plus,
@@ -46,7 +51,15 @@ interface Order {
   id: string;
   client_name: string;
   issues_receipt: boolean | null;
-  customers: { name: string } | null;
+  customers: { name: string; payment_terms: string | null } | null;
+  customer_id: string | null;
+  client_total: number | string | null;
+  payment_terms: string | null;
+  payment_due_date: string | null;
+  invoice_date: string | null;
+  vat_rate: number | string | null;
+  prices_include_vat: boolean | null;
+  payment_allocations: { amount: number | string }[] | null;
   event_date: string;
   status: string;
   portions: number;
@@ -61,7 +74,25 @@ interface Order {
   order_dishes: OrderDish[];
 }
 
+/** מצב התשלום של אירוע ברשימה — אותם כללים כמו בכרטסת הלקוח */
+interface OrderPayment
+  extends Pick<LedgerItem, "state" | "daysOverdue" | "paid" | "remaining" | "total"> {
+  dueDate: string;
+}
+
+function orderPayment(order: Order, today: string): OrderPayment | null {
+  if (order.status === "Draft") return null;
+  const total = Math.max(toAgorot(order.client_total), 0);
+  const allocated = (order.payment_allocations ?? []).reduce((sum, a) => sum + toAgorot(a.amount), 0);
+  const paid = Math.min(allocated, total);
+  const remaining = total - paid;
+  const { dueDate } = orderDueDate(order, order.customers?.payment_terms);
+  const { state, daysOverdue } = paymentState({ paid, remaining, dueDate, eventDate: order.event_date, today });
+  return { state, daysOverdue, paid, remaining, total, dueDate };
+}
+
 export default function OrdersPage() {
+  const router = useRouter();
   const supabase = createClient();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,8 +113,17 @@ export default function OrdersPage() {
           id,
           client_name,
           issues_receipt,
+          customer_id,
+          client_total,
+          payment_terms,
+          payment_due_date,
+          invoice_date,
+          vat_rate,
+          prices_include_vat,
+          payment_allocations ( amount ),
           customers (
-            name
+            name,
+            payment_terms
           ),
           event_date,
           status,
@@ -162,14 +202,21 @@ export default function OrdersPage() {
       basePrice + (hasStarters ? startersExtra : 0) - portionDiscount;
     const portionsTotal = finalPortionPrice * portionsCount;
     const revenue = portionsTotal - globalDiscount;
-    return revenue;
+    // הכנסה לפני מע"מ: כשהמחירים שהוזנו כוללים מע"מ, מוציאים אותו
+    const vatRate = Number(order.vat_rate ?? 0);
+    return vatRate > 0 && order.prices_include_vat !== false ? revenue / (1 + vatRate / 100) : revenue;
   };
 
   // Delete Order
   const handleDeleteOrder = async (id: string) => {
+    const order = orders.find((o) => o.id === id);
+    const allocated = (order?.payment_allocations ?? []).reduce((sum, a) => sum + toAgorot(a.amount), 0);
     if (
       !confirm(
-        "האם אתה בטוח שברצונך למחוק אירוע זה? כל המנות המשויכות אליו יימחקו מהמערכת.",
+        "האם אתה בטוח שברצונך למחוק אירוע זה? כל המנות המשויכות אליו יימחקו מהמערכת." +
+          (allocated > 0
+            ? `\nלאירוע שויכו ${formatMoney(allocated)} מתשלומים — התשלומים יישארו בכרטסת הלקוח כזכות.`
+            : ""),
       )
     ) {
       return;
@@ -183,7 +230,8 @@ export default function OrdersPage() {
         .eq("id", id);
 
       if (deleteError) throw deleteError;
-      fetchOrders();
+      await fetchOrders();
+      router.refresh();
     } catch (err: unknown) {
       console.error("Error deleting order:", err);
       setError(err instanceof Error ? err.message : "שגיאה במחיקת האירוע");
@@ -191,9 +239,15 @@ export default function OrdersPage() {
     }
   };
 
-  // Filter orders by status
+  const today = todayIso();
+  const payments = new Map(orders.map((o) => [o.id, orderPayment(o, today)]));
+
+  // Filter orders by status, or by what is still owed on them
   const filteredOrders = orders.filter((order) => {
     if (statusFilter === "all") return true;
+    const payment = payments.get(order.id);
+    if (statusFilter === "unpaid") return !!payment && payment.remaining > 0;
+    if (statusFilter === "overdue") return payment?.state === "overdue";
     return order.status.toLowerCase() === statusFilter.toLowerCase();
   });
 
@@ -263,6 +317,8 @@ export default function OrdersPage() {
             { label: "מאושר", value: "confirmed" },
             { label: "הושלם", value: "completed" },
             { label: "שולם", value: "paid" },
+            { label: "פתוח לתשלום", value: "unpaid" },
+            { label: "באיחור", value: "overdue" },
           ].map((status) => {
             const isSelected = statusFilter === status.value;
             return (
@@ -310,6 +366,7 @@ export default function OrdersPage() {
                   <th className="py-4.5 px-6">תאריך אירוע</th>
                   <th className="py-4.5 px-6">כמות מנות</th>
                   <th className="py-4.5 px-6">סטטוס</th>
+                  <th className="py-4.5 px-6">תשלום</th>
                   <th className="py-4.5 px-6">הכנסה</th>
                   <th className="py-4.5 px-6">עלות מזון</th>
                   <th className="py-4.5 px-6">רווח גולמי</th>
@@ -328,6 +385,7 @@ export default function OrdersPage() {
                   const costToUse = hasActualCost ? actualCostNum : estCost;
                   const revenue = calculateOrderRevenue(order);
                   const profit = revenue - costToUse;
+                  const payment = payments.get(order.id);
 
                   return (
                     <tr
@@ -391,6 +449,21 @@ export default function OrdersPage() {
                         >
                           {getStatusLabel(order.status)}
                         </span>
+                      </td>
+                      <td className="py-5 px-6 whitespace-nowrap">
+                        {payment && payment.total > 0 ? (
+                          <div className="space-y-1">
+                            <PaymentStateBadge item={payment} />
+                            {payment.remaining > 0 && (
+                              <span className="block text-[11px] font-semibold text-zinc-500">
+                                נותר <Money value={payment.remaining} className="text-zinc-300" /> · עד{" "}
+                                {formatDate(payment.dueDate)}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-zinc-600">—</span>
+                        )}
                       </td>
                       <td className="py-5 px-6 font-black text-emerald-450 text-emerald-400">
                         ₪{revenue.toFixed(2)}

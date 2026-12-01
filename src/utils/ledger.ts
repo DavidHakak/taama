@@ -408,6 +408,38 @@ export interface LedgerOptions {
   dueSoonDays?: number
 }
 
+/**
+ * מצב התשלום של אירוע לפי מה ששולם, מה שנותר והמועד. משותף לכרטסת ולרשימת ההזמנות,
+ * כדי ששני המסכים יאמרו אותו דבר על אותו אירוע.
+ */
+export function paymentState(args: {
+  paid: number
+  remaining: number
+  dueDate: string
+  eventDate: string
+  today: string
+}): Pick<LedgerItem, 'state' | 'isFuture' | 'inBalance' | 'daysOverdue' | 'daysUntilDue'> {
+  const { paid, remaining, dueDate, eventDate, today } = args
+  const isFuture = eventDate > today
+  const daysUntilDue = daysBetweenIso(today, dueDate)
+  const isOverdue = remaining > 0 && dueDate < today
+
+  let state: ItemState
+  if (remaining <= 0) state = isFuture ? 'prepaid' : 'paid'
+  else if (isOverdue) state = 'overdue'
+  else if (paid > 0) state = 'partial'
+  else if (isFuture) state = 'future'
+  else state = 'open'
+
+  return {
+    state,
+    isFuture,
+    inBalance: !isFuture || isOverdue,
+    daysOverdue: isOverdue ? -daysUntilDue : 0,
+    daysUntilDue,
+  }
+}
+
 interface EffectiveAllocation {
   payment: LedgerPayment
   orderId: string
@@ -496,16 +528,13 @@ export function buildCustomerLedger(
 
     const remaining = capacity - paid
     const due = orderDueDate(order, customer.payment_terms)
-    const isFuture = order.event_date > today
-    const daysUntilDue = daysBetweenIso(today, due.dueDate)
-    const isOverdue = remaining > 0 && due.dueDate < today
-
-    let state: ItemState
-    if (remaining <= 0) state = isFuture ? 'prepaid' : 'paid'
-    else if (isOverdue) state = 'overdue'
-    else if (paid > 0) state = 'partial'
-    else if (isFuture) state = 'future'
-    else state = 'open'
+    const { state, isFuture, inBalance, daysOverdue, daysUntilDue } = paymentState({
+      paid,
+      remaining,
+      dueDate: due.dueDate,
+      eventDate: order.event_date,
+      today,
+    })
 
     return {
       order,
@@ -519,8 +548,8 @@ export function buildCustomerLedger(
       due,
       state,
       isFuture,
-      inBalance: !isFuture || isOverdue,
-      daysOverdue: isOverdue ? -daysUntilDue : 0,
+      inBalance,
+      daysOverdue,
       daysUntilDue,
       payments: lines,
       settledOn: remaining <= 0 ? settledOn : null,

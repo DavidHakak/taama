@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import {
@@ -46,10 +46,28 @@ import Link from 'next/link'
 import { CustomSelect } from '@/components/ui/CustomSelect'
 import { AnchoredDropdown } from '@/components/ui/AnchoredDropdown'
 import { DateInput } from '@/components/ui/DateInput'
-import { formatDate } from '@/utils/dates'
+import { formatDate, todayIso } from '@/utils/dates'
 import { DEFAULT_DISH_CATEGORIES, DEFAULT_INGREDIENT_CATEGORIES, collectCategories, inCategory, isOnMenu, normalizeCategory } from '@/utils/categories'
 import CustomerFormModal, { CUSTOMER_COLUMNS, CUSTOMER_TYPE_LABELS, type Customer } from '@/components/customers/CustomerFormModal'
 import { CompositeBreakdown, PrepLineRow } from '@/components/OrderPrepParts'
+import CustomerDebtWarning from '@/components/ledger/CustomerDebtWarning'
+import InvoiceModal from '@/components/ledger/InvoiceModal'
+import Money from '@/components/ledger/Money'
+import OrderPaymentsPanel from '@/components/ledger/OrderPaymentsPanel'
+import PaymentTermsSelect from '@/components/ledger/PaymentTermsSelect'
+import RecordPaymentModal, { type SavedPaymentResult } from '@/components/ledger/RecordPaymentModal'
+import {
+  DEFAULT_BUSINESS_SETTINGS,
+  errorMessage,
+  fetchBusinessSettings,
+  fetchCustomerLedgerData,
+  ledgerFor,
+  vatSnapshotFor,
+  type BusinessSettings,
+  type LedgerCustomerRow,
+} from '@/components/ledger/ledgerData'
+import { orderChargeTotal, orderDueDate, vatBreakdown } from '@/utils/ledger'
+import { formatMoney } from '@/utils/money'
 
 interface DishIngredientLine {
   quantity: number
@@ -86,6 +104,8 @@ interface Dish {
 
 interface OrderBuilderProps {
   orderId?: string
+  /** לקוח שנבחר מראש באירוע חדש (למשל מתוך כרטסת הלקוח) */
+  initialCustomerId?: string
 }
 
 interface SelectedDishItem {
@@ -96,7 +116,7 @@ interface SelectedDishItem {
 // קטגוריית המשימות שאליה נכנס מעקב התשלום של אירוע שהושלם
 const PAYMENT_TASK_CATEGORY = 'קייטרינג'
 
-export default function OrderBuilder({ orderId }: OrderBuilderProps) {
+export default function OrderBuilder({ orderId, initialCustomerId }: OrderBuilderProps) {
   const router = useRouter()
   // Shopping list: the item whose dishes popup is open, and the dish being opened from it
   const [usageItem, setUsageItem] = useState<AggregatedIngredient | null>(null)
@@ -129,6 +149,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
     prep: false,
     details: false,
     pricing: false,
+    payments: false,
     dishes: false,
     shopping: false,
   })
@@ -154,6 +175,20 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
   const [actualCost, setActualCost] = useState<number | ''>('')
 
   const [initialStatus, setInitialStatus] = useState<string | null>(null)
+
+  // כרטסת: תנאי תשלום ומועד לאירוע (null / '' = לפי הלקוח / מחושב), מע"מ, והכרטסת של הלקוח שנבחר
+  const [orderPaymentTerms, setOrderPaymentTerms] = useState<string | null>(null)
+  const [paymentDueOverride, setPaymentDueOverride] = useState('')
+  const [invoiceDate, setInvoiceDate] = useState<string | null>(null)
+  // אירוע קיים שומר את תמונת המצב של המע"מ שלו; לאירוע חדש היא נגזרת מהגדרות העסק
+  const [storedVat, setStoredVat] = useState<{ vat_rate: number; prices_include_vat: boolean } | null>(null)
+  const [includeVatChoice, setIncludeVatChoice] = useState<boolean | null>(null)
+  const [businessSettings, setBusinessSettings] = useState<BusinessSettings>(DEFAULT_BUSINESS_SETTINGS)
+  const [ledgerRow, setLedgerRow] = useState<LedgerCustomerRow | null>(null)
+  const [ledgerVersion, setLedgerVersion] = useState(0)
+  const [paymentModal, setPaymentModal] = useState<{ markPaid: boolean } | null>(null)
+  const [invoiceOpen, setInvoiceOpen] = useState(false)
+  const [statusNotice, setStatusNotice] = useState<string | null>(null)
 
   // מעקב תשלום: נשאל פעם אחת כשהאירוע עובר ל"הושלם", והמשימה נוצרת בשמירה.
   // `paymentTaskExists` נטען מהמסד כדי שלא ייווצרו שתי משימות על אותו אירוע.
@@ -185,14 +220,15 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
     return d?.category === 'ראשונות'
   })
 
+  // תוספת הראשונות מתעדכנת רק כשבחירת הראשונות משתנה — לא בכל טעינה, כדי שאירוע
+  // שנשמר בלי השדרוג לא יחזור אליו בשקט (ואז הסכום בטופס יהיה שונה מהכרטסת)
+  const prevHasStarters = useRef<boolean | null>(null)
   useEffect(() => {
-    if (!loading && dishesList.length > 0) {
-      if (!hasStartersSelected) {
-        setQuoteStartersExtra(0)
-      } else {
-        setQuoteStartersExtra(15)
-      }
+    if (loading || dishesList.length === 0) return
+    if (prevHasStarters.current !== null && prevHasStarters.current !== hasStartersSelected) {
+      setQuoteStartersExtra(hasStartersSelected ? 15 : 0)
     }
+    prevHasStarters.current = hasStartersSelected
   }, [hasStartersSelected, loading, dishesList.length])
 
   const isLocked = orderId !== undefined && initialStatus === 'Paid'
@@ -243,6 +279,13 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
         if (customersError) throw customersError
         setCustomers((customersData as Customer[]) || [])
 
+        // הגדרות העסק (מע"מ לאירוע חדש). כשל כאן לא חוסם את עורך האירוע
+        try {
+          setBusinessSettings(await fetchBusinessSettings(supabase))
+        } catch (settingsError) {
+          console.error('Error loading business settings:', settingsError)
+        }
+
         // 2. If editing, fetch the order and its selected dishes
         if (orderId) {
           const { data: orderData, error: orderError } = await supabase
@@ -262,6 +305,11 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
               quote_delivery_type,
               quote_delivery_price,
               actual_cost,
+              payment_terms,
+              payment_due_date,
+              invoice_date,
+              vat_rate,
+              prices_include_vat,
               order_dishes (
                 dish_id,
                 is_prepared
@@ -280,13 +328,21 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
           setInitialStatus(orderData.status)
           setPortions(orderData.portions || 10)
 
-          setQuoteBasePrice(Number(orderData.quote_base_price || 75))
+          // ?? ולא ||: מחיר בסיס 0 שנשמר נשאר 0 ולא הופך בשקט ל-75
+          setQuoteBasePrice(Number(orderData.quote_base_price ?? 75))
           setQuoteStartersExtra(Number(orderData.quote_starters_extra || 0))
           setQuotePortionDiscount(Number(orderData.quote_portion_discount || 0))
           setQuoteGlobalDiscount(Number(orderData.quote_global_discount || 0))
           setQuoteDeliveryType(orderData.quote_delivery_type || 'self')
           setQuoteDeliveryPrice(Number(orderData.quote_delivery_price || 0))
           setActualCost(orderData.actual_cost !== null && orderData.actual_cost !== undefined ? Number(orderData.actual_cost) : '')
+          setOrderPaymentTerms(orderData.payment_terms ?? null)
+          setPaymentDueOverride(orderData.payment_due_date ?? '')
+          setInvoiceDate(orderData.invoice_date ?? null)
+          setStoredVat({
+            vat_rate: Number(orderData.vat_rate ?? 0),
+            prices_include_vat: orderData.prices_include_vat ?? true,
+          })
 
           const odRows = orderData.order_dishes || []
           setSelectedDishes(odRows.map((od: any) => ({ dishId: od.dish_id, isPrepared: !!od.is_prepared })))
@@ -341,6 +397,13 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
           setSelectedDishes([{ dishId: '' }])
           setPortions(10)
           setSummarySelectedDishes([])
+
+          // נפתח מכרטסת לקוח: הלקוח כבר נבחר
+          const preselected = ((customersData as Customer[]) || []).find((c) => c.id === initialCustomerId)
+          if (preselected) {
+            setCustomerId(preselected.id)
+            setClientName(preselected.name)
+          }
         }
       } catch (err: unknown) {
         console.error('Error initializing Order Builder:', err)
@@ -351,7 +414,30 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
     }
 
     init()
-  }, [supabase, orderId])
+  }, [supabase, orderId, initialCustomerId])
+
+  // הכרטסת של הלקוח שנבחר: מצב התשלום של האירוע, ואזהרת חוב/מסגרת אשראי
+  useEffect(() => {
+    if (!customerId) return
+    let cancelled = false
+    fetchCustomerLedgerData(supabase, customerId)
+      .then((row) => {
+        if (!cancelled) setLedgerRow(row)
+      })
+      .catch((err: unknown) => console.error('Error loading customer ledger:', err))
+    return () => {
+      cancelled = true
+    }
+  }, [supabase, customerId, ledgerVersion])
+
+  const today = todayIso()
+  const activeLedgerRow = ledgerRow && ledgerRow.id === customerId ? ledgerRow : null
+  const customerLedger = useMemo(
+    () => (activeLedgerRow ? ledgerFor(activeLedgerRow, { today }) : null),
+    [activeLedgerRow, today]
+  )
+  const orderItem = orderId ? customerLedger?.items.find((i) => i.id === orderId) ?? null : null
+  const orderHasPayments = (orderItem?.paid ?? 0) > 0
 
   // Dynamic cost calculation based on current form choices
   const getDynamicCostDetails = () => {
@@ -381,11 +467,49 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
 
   const finalPortionPrice = basePrice + (hasStartersSelected ? startersExtra : 0) - portionDiscount
   const portionsTotal = finalPortionPrice * portionsCount
-  
+
+  const selectedCustomer = customers.find((c) => c.id === customerId) || null
+
+  // מע"מ: אירוע קיים — תמונת המצב שנשמרה בו; אירוע חדש — לפי הגדרות העסק, תאריך האירוע וסוג הלקוח
+  const baseVat = storedVat ?? vatSnapshotFor(businessSettings, eventDate, selectedCustomer?.customer_type)
+  const vatRate = baseVat.vat_rate
+  const pricesIncludeVat = includeVatChoice ?? baseVat.prices_include_vat
+  const chargeFields = {
+    portions: portionsCount,
+    quote_base_price: basePrice,
+    quote_starters_extra: hasStartersSelected ? startersExtra : 0,
+    quote_portion_discount: portionDiscount,
+    quote_global_discount: globalDiscount,
+    quote_delivery_type: deliveryType,
+    quote_delivery_price: deliveryPrice,
+    vat_rate: vatRate,
+    prices_include_vat: pricesIncludeVat,
+  }
+  // סה"כ לתשלום לקוח באגורות — אותה נוסחה כמו orders.client_total במסד
+  const clientCharge = orderChargeTotal(chargeFields)
+  const chargeVat = vatBreakdown(chargeFields, clientCharge)
+  // הרווחיות נמדדת לפני מע"מ: כשהמחירים כוללים מע"מ, מוציאים אותו מההכנסה
+  const vatExtractFactor = vatRate > 0 && pricesIncludeVat ? 100 / (100 + vatRate) : 1
+
   // EXCLUDE shipping from revenue
-  const quoteRevenue = portionsTotal - globalDiscount
+  const quoteRevenue = (portionsTotal - globalDiscount) * vatExtractFactor
   const quoteShipping = deliveryType === 'delivery' ? deliveryPrice : 0
-  const quoteGrandTotal = quoteRevenue + quoteShipping // Total client payment
+  const quoteGrandTotal = clientCharge / 100 // Total client payment (incl. VAT when there is any)
+
+  // מועד התשלום של האירוע לפי התנאים (של האירוע או של הלקוח), החשבונית והמועד הידני
+  const customerTerms = selectedCustomer?.payment_terms ?? 'immediate'
+  const dueInfo = eventDate
+    ? orderDueDate(
+        {
+          event_date: eventDate,
+          // תאריך חשבונית שהוזן מהכרטסת או מחלון החשבונית גובר על מה שנטען עם האירוע
+          invoice_date: orderItem?.order.invoice_date ?? invoiceDate,
+          payment_terms: orderPaymentTerms,
+          payment_due_date: paymentDueOverride || null,
+        },
+        customerTerms
+      )
+    : null
 
   const costToUse = actualCost !== '' ? Number(actualCost) : grandTotal
   const expectedProfit = quoteRevenue - costToUse // Profit excludes shipping
@@ -397,7 +521,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
 
   // פירוט ההודעה של משימת התשלום: קייטרינג, משלוח והסכום המשוקלל.
   const paymentTaskDetails = [
-    `קייטרינג - ₪${quoteRevenue.toFixed(2)}`,
+    `קייטרינג - ₪${(portionsTotal - globalDiscount).toFixed(2)}`,
     deliveryType === 'delivery' ? `משלוח - ₪${quoteShipping.toFixed(2)}` : 'משלוח - באיסוף עצמי',
     `סה"כ - ₪${quoteGrandTotal.toFixed(2)}`,
   ].join('\n')
@@ -405,6 +529,27 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
   // נבחר ל"הושלם": שואלים פעם אחת אם לפתוח מעקב תשלום — ורק אם עוד אין אחד.
   const handleStatusSelect = (nextStatus: string) => {
     if (isLocked) return
+    setStatusNotice(null)
+
+    if (nextStatus === 'Paid') {
+      if (!orderId) {
+        setError('יש לשמור את האירוע לפני שמסמנים אותו כשולם')
+        return
+      }
+      // נשארה יתרה בכרטסת: רושמים את התשלום, והסטטוס יתעדכן ממנו
+      if (orderItem && orderItem.remaining > 0) {
+        openPaymentForOrder(true)
+        return
+      }
+    }
+
+    // אירוע ששולם במלואו כבר לא 'הושלם' — הוא 'שולם' (ואין צורך במשימת מעקב)
+    if (nextStatus === 'Completed' && orderItem && orderItem.total > 0 && orderItem.remaining <= 0) {
+      setStatus('Paid')
+      setStatusNotice("האירוע כבר שולם במלואו, ולכן סומן 'שולם'. השינוי יישמר בשמירת האירוע.")
+      return
+    }
+
     setStatus(nextStatus)
 
     // חזרה לסטטוס אחר מבטלת מעקב שטרם נשמר, ומאפשרת לשאול שוב בפעם הבאה.
@@ -428,8 +573,8 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
 
   const confirmPaymentTracking = () => {
     setPaymentAskOpen(false)
-    // ברירת מחדל נוחה: תאריך האירוע עצמו, ומשם המשתמש מזיז קדימה.
-    setPaymentDateInput(eventDate || new Date().toLocaleDateString('en-CA'))
+    // ברירת מחדל: מועד התשלום לפי תנאי התשלום (או תאריך האירוע), ומשם המשתמש מזיז.
+    setPaymentDateInput(dueInfo?.dueDate || eventDate || todayIso())
     setPaymentDateError(null)
     setPaymentDateOpen(true)
   }
@@ -536,8 +681,6 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
   }
 
   /* ------------------------------ לקוח ההזמנה ------------------------------ */
-
-  const selectedCustomer = customers.find((c) => c.id === customerId) || null
 
   const applyCustomer = (next: Customer) => {
     // שם האירוע מתמלא משם הלקוח, כל עוד לא הוקלד בו שם אחר
@@ -768,98 +911,115 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
     return null
   }
 
+  /**
+   * שמירת האירוע: פרטים, מנות, משימת מעקב תשלום, ואז סנכרון מצב התשלום מול הכרטסת
+   * (סטטוס 'שולם' / 'הושלם' לפי מה ששולם בפועל). מחזיר את מזהה האירוע.
+   * statusOverride: סטטוס לשמור במקום זה שבטופס (למשל 'הושלם' לפני רישום תשלום).
+   */
+  const persistOrder = async (statusOverride?: string): Promise<string> => {
+    const validDishes = selectedDishes.filter((sd) => sd.dishId)
+    const validationError = validateOrder(validDishes)
+    if (validationError) throw new Error(validationError)
+
+    let finalOrderId = orderId
+    const { data: { user } } = await supabase.auth.getUser()
+
+    const orderPayload = {
+      client_name: clientName,
+      customer_id: customerId || null,
+      issues_receipt: issuesReceipt,
+      event_date: eventDate,
+      status: statusOverride ?? status,
+      portions: portions,
+      quote_base_price: quoteBasePrice,
+      // התוספת נשמרת רק כשיש ראשונות, כדי שהסכום במסד (client_total) יהיה זהה לטופס
+      quote_starters_extra: hasStartersSelected ? quoteStartersExtra : 0,
+      quote_portion_discount: quotePortionDiscount,
+      quote_global_discount: quoteGlobalDiscount,
+      quote_delivery_type: quoteDeliveryType,
+      quote_delivery_price: quoteDeliveryPrice,
+      actual_cost: actualCost === '' ? null : Number(actualCost),
+      payment_terms: orderPaymentTerms,
+      payment_due_date: paymentDueOverride || null,
+      vat_rate: vatRate,
+      prices_include_vat: pricesIncludeVat,
+    }
+
+    if (orderId) {
+      // Edit flow
+      const { error: updateError } = await supabase
+        .from('orders')
+        .update(orderPayload)
+        .eq('id', orderId)
+
+      if (updateError) throw updateError
+
+      // Clear previous dish allocations
+      const { error: deleteError } = await supabase
+        .from('order_dishes')
+        .delete()
+        .eq('order_id', orderId)
+
+      if (deleteError) throw deleteError
+    } else {
+      // Create flow
+      const { data: insertedOrder, error: insertError } = await supabase
+        .from('orders')
+        .insert([
+          {
+            ...orderPayload,
+            user_id: user?.id || null,
+          },
+        ])
+        .select()
+        .single()
+
+      if (insertError) throw insertError
+      finalOrderId = insertedOrder.id
+    }
+
+    // Map dish rows to database insert (preserving personal prep status)
+    const mappedOrderDishes = validDishes.map((sd) => ({
+      order_id: finalOrderId!,
+      dish_id: sd.dishId,
+      is_prepared: sd.isPrepared ?? false,
+    }))
+
+    const { error: insertDishesError } = await supabase
+      .from('order_dishes')
+      .insert(mappedOrderDishes)
+
+    if (insertDishesError) throw insertDishesError
+
+    // מעקב התשלום נוצר רק אחרי שהאירוע נשמר, כדי שיהיה לו order_id לקשר אליו.
+    if (pendingPaymentDue && finalOrderId) {
+      await createPaymentTask(finalOrderId, pendingPaymentDue)
+      setPendingPaymentDue(null)
+    }
+
+    // הסטטוס בטופס עשוי להיות ישן מול תשלום שנרשם בינתיים בכרטסת; הסנכרון מיישב
+    // אותו לפי מה ששולם בפועל, ומחזיר לזכות הלקוח שיוכים שכבר לא תקפים.
+    const { error: syncError } = await supabase.rpc('sync_order_payment_status', { p_order_ids: [finalOrderId] })
+    if (syncError) {
+      throw new Error(`האירוע נשמר, אך עדכון מצב התשלום נכשל: ${syncError.message}`)
+    }
+
+    return finalOrderId!
+  }
+
   // Submit Order Form
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
     setError(null)
 
-    const validDishes = selectedDishes.filter((sd) => sd.dishId)
-    const validationError = validateOrder(validDishes)
-    if (validationError) {
-      setError(validationError)
-      setSaving(false)
-      return
-    }
-
     try {
-      let finalOrderId = orderId
-
-      const { data: { user } } = await supabase.auth.getUser()
-
-      const orderPayload = {
-        client_name: clientName,
-        customer_id: customerId || null,
-        issues_receipt: issuesReceipt,
-        event_date: eventDate,
-        status: status,
-        portions: portions,
-        quote_base_price: quoteBasePrice,
-        quote_starters_extra: quoteStartersExtra,
-        quote_portion_discount: quotePortionDiscount,
-        quote_global_discount: quoteGlobalDiscount,
-        quote_delivery_type: quoteDeliveryType,
-        quote_delivery_price: quoteDeliveryPrice,
-        actual_cost: actualCost === '' ? null : Number(actualCost),
-      }
-
-      if (orderId) {
-        // Edit flow
-        const { error: updateError } = await supabase
-          .from('orders')
-          .update(orderPayload)
-          .eq('id', orderId)
-
-        if (updateError) throw updateError
-
-        // Clear previous dish allocations
-        const { error: deleteError } = await supabase
-          .from('order_dishes')
-          .delete()
-          .eq('order_id', orderId)
-
-        if (deleteError) throw deleteError
-      } else {
-        // Create flow
-        const { data: insertedOrder, error: insertError } = await supabase
-          .from('orders')
-          .insert([
-            {
-              ...orderPayload,
-              user_id: user?.id || null,
-            },
-          ])
-          .select()
-          .single()
-
-        if (insertError) throw insertError
-        finalOrderId = insertedOrder.id
-      }
-
-      // Map dish rows to database insert (preserving personal prep status)
-      const mappedOrderDishes = validDishes.map((sd) => ({
-        order_id: finalOrderId!,
-        dish_id: sd.dishId,
-        is_prepared: sd.isPrepared ?? false,
-      }))
-
-      const { error: insertDishesError } = await supabase
-        .from('order_dishes')
-        .insert(mappedOrderDishes)
-
-      if (insertDishesError) throw insertDishesError
-
-      // מעקב התשלום נוצר רק אחרי שהאירוע נשמר, כדי שיהיה לו order_id לקשר אליו.
-      if (pendingPaymentDue && finalOrderId) {
-        await createPaymentTask(finalOrderId, pendingPaymentDue)
-        setPendingPaymentDue(null)
-      }
-
+      await persistOrder()
       router.push('/orders')
       router.refresh()
     } catch (err: unknown) {
       console.error('Error saving catering order:', err)
-      setError(err instanceof Error ? err.message : 'שגיאה בשמירת פרטי האירוע')
+      setError(errorMessage(err, 'שגיאה בשמירת פרטי האירוע'))
       setSaving(false)
     }
   }
@@ -869,84 +1029,8 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
     setSaving(true)
     setError(null)
 
-    const validDishes = selectedDishes.filter((sd) => sd.dishId)
-    const validationError = validateOrder(validDishes)
-    if (validationError) {
-      setError(validationError)
-      setSaving(false)
-      return
-    }
-
     try {
-      let finalOrderId = orderId
-      const { data: { user } } = await supabase.auth.getUser()
-
-      const orderPayload = {
-        client_name: clientName,
-        customer_id: customerId || null,
-        issues_receipt: issuesReceipt,
-        event_date: eventDate,
-        status: status,
-        portions: portions,
-        quote_base_price: quoteBasePrice,
-        quote_starters_extra: quoteStartersExtra,
-        quote_portion_discount: quotePortionDiscount,
-        quote_global_discount: quoteGlobalDiscount,
-        quote_delivery_type: quoteDeliveryType,
-        quote_delivery_price: quoteDeliveryPrice,
-        actual_cost: actualCost === '' ? null : Number(actualCost),
-      }
-
-      if (orderId) {
-        // Edit flow
-        const { error: updateError } = await supabase
-          .from('orders')
-          .update(orderPayload)
-          .eq('id', orderId)
-
-        if (updateError) throw updateError
-
-        // Clear previous dish allocations
-        const { error: deleteError } = await supabase
-          .from('order_dishes')
-          .delete()
-          .eq('order_id', orderId)
-
-        if (deleteError) throw deleteError
-      } else {
-        // Create flow
-        const { data: insertedOrder, error: insertError } = await supabase
-          .from('orders')
-          .insert([
-            {
-              ...orderPayload,
-              user_id: user?.id || null,
-            },
-          ])
-          .select()
-          .single()
-
-        if (insertError) throw insertError
-        finalOrderId = insertedOrder.id
-      }
-
-      // Map dish rows to database insert (preserving personal prep status)
-      const mappedOrderDishes = validDishes.map((sd) => ({
-        order_id: finalOrderId!,
-        dish_id: sd.dishId,
-        is_prepared: sd.isPrepared ?? false,
-      }))
-
-      const { error: insertDishesError } = await supabase
-        .from('order_dishes')
-        .insert(mappedOrderDishes)
-
-      if (insertDishesError) throw insertDishesError
-
-      if (pendingPaymentDue && finalOrderId) {
-        await createPaymentTask(finalOrderId, pendingPaymentDue)
-        setPendingPaymentDue(null)
-      }
+      const finalOrderId = await persistOrder()
 
       // Open summary page in a new window/tab
       window.open(`/orders/${finalOrderId}/client-summary`, '_blank')
@@ -954,14 +1038,61 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
       if (!orderId) {
         router.push(`/orders/${finalOrderId}`)
       } else {
+        setLedgerVersion((v) => v + 1)
         router.refresh()
       }
     } catch (err: unknown) {
       console.error('Error saving quote and summary:', err)
-      setError(err instanceof Error ? err.message : 'שגיאה בשמירת סיכום ההזמנה')
+      setError(errorMessage(err, 'שגיאה בשמירת סיכום ההזמנה'))
     } finally {
       setSaving(false)
     }
+  }
+
+  /**
+   * רישום תשלום על האירוע מתוך העורך. קודם שומרים את הטופס, כדי שהיתרה תחושב מהסכום
+   * השמור. בלחיצה על "שולם" אירוע שכבר התקיים נשמר כ'הושלם', כך שתשלום שמכסה אותו
+   * יהפוך אותו ל'שולם' ויסגור את משימת המעקב.
+   */
+  const openPaymentForOrder = async (markPaid: boolean) => {
+    if (!orderId || !customerId) return
+    setError(null)
+    setStatusNotice(null)
+    setSaving(true)
+    try {
+      if (!isLocked) {
+        const statusOverride =
+          markPaid && eventDate <= today && status !== 'Completed' && status !== 'Paid' ? 'Completed' : undefined
+        await persistOrder(statusOverride)
+        if (statusOverride) setStatus(statusOverride)
+      }
+      const fresh = await fetchCustomerLedgerData(supabase, customerId)
+      setLedgerRow(fresh)
+      setPaymentModal({ markPaid })
+      router.refresh()
+    } catch (err: unknown) {
+      console.error('Error preparing payment:', err)
+      setError(errorMessage(err, 'שגיאה בשמירת האירוע לפני רישום התשלום'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleOrderPaymentSaved = (result: SavedPaymentResult) => {
+    setPaymentModal(null)
+    const mine = result.orders.find((o) => o.id === orderId)
+    if (mine) {
+      setStatus(mine.status)
+      // 'שולם' נועל את האירוע לעריכה, בדיוק כמו סימון ידני
+      if (mine.status === 'Paid') setInitialStatus('Paid')
+    }
+    setStatusNotice(
+      mine?.status === 'Paid'
+        ? "התשלום נרשם. האירוע שולם במלואו וסומן 'שולם', ומשימת מעקב התשלום נסגרה."
+        : 'התשלום נרשם בכרטסת.'
+    )
+    setLedgerVersion((v) => v + 1)
+    router.refresh()
   }
 
   const getUnitLabel = (unit: string) => {
@@ -1192,8 +1323,21 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
               </span>
             </div>
             <div className="text-left">
-              <span className="block text-[10px] text-zinc-500 font-semibold">סה"כ לתשלום לקוח</span>
+              <span className="block text-[10px] text-zinc-500 font-semibold">
+                סה&quot;כ לתשלום לקוח{chargeVat.rate > 0 ? ' (כולל מע"מ)' : ''}
+              </span>
               <span className="text-sm font-bold text-zinc-300 font-mono">₪{quoteGrandTotal.toFixed(2)}</span>
+              {chargeVat.rate > 0 && (
+                <span className="block text-[11px] text-zinc-500 font-semibold">
+                  לפני מע&quot;מ {formatMoney(chargeVat.net)} · מע&quot;מ {chargeVat.rate}% {formatMoney(chargeVat.vat)}
+                </span>
+              )}
+              {orderItem && (
+                <span className="block text-[11px] font-semibold text-zinc-500">
+                  שולם <Money value={orderItem.paid} className="text-emerald-400" /> · נותר{' '}
+                  <Money value={orderItem.remaining} className={orderItem.state === 'overdue' ? 'text-red-400' : 'text-zinc-300'} />
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -1230,7 +1374,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                     }))}
                     value={customerId}
                     onChange={handleCustomerSelect}
-                    disabled={isLocked || saving}
+                    disabled={isLocked || saving || orderHasPayments}
                     groupByCategory
                     categoriesOrder={[CUSTOMER_TYPE_LABELS.private, CUSTOMER_TYPE_LABELS.company]}
                     creatable
@@ -1240,7 +1384,7 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                   />
                   <button
                     type="button"
-                    disabled={isLocked || saving}
+                    disabled={isLocked || saving || orderHasPayments}
                     onClick={() => openCustomerModal(null)}
                     title="לקוח חדש"
                     className="inline-flex items-center justify-center gap-1.5 px-3 bg-zinc-950 border border-zinc-900 hover:border-zinc-800 text-zinc-300 hover:text-white rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1250,6 +1394,20 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                   </button>
                 </div>
 
+                {orderHasPayments && !isLocked && (
+                  <p className="mt-2 text-[11px] font-semibold text-zinc-500">
+                    לאירוע שויכו תשלומים, ולכן אי אפשר להחליף לו לקוח. אפשר לנהל את התשלומים בכרטסת הלקוח.
+                  </p>
+                )}
+                {!isLocked && selectedCustomer && (
+                  <CustomerDebtWarning
+                    ledger={customerLedger}
+                    customerId={selectedCustomer.id}
+                    creditLimit={selectedCustomer.credit_limit}
+                    orderId={orderId}
+                    thisOrderTotal={clientCharge}
+                  />
+                )}
                 {selectedCustomer && (
                   <div className="mt-2 px-3 py-2 bg-zinc-900/30 border border-zinc-900 rounded-xl flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span className="inline-flex items-center gap-1 text-xxs font-extrabold text-zinc-300">
@@ -1432,7 +1590,83 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                   </p>
                 </div>
               )}
+
+              {statusNotice && (
+                <div className="mt-3 p-3 bg-emerald-500/5 border border-emerald-500/20 rounded-xl flex items-center gap-2.5">
+                  <Check className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <p className="text-[11px] font-bold text-emerald-400 leading-snug">{statusNotice}</p>
+                </div>
+              )}
+
+              {status === 'Draft' && orderHasPayments && orderItem && (
+                <div className="mt-3 p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl flex items-center gap-2.5">
+                  <AlertCircle className="h-4 w-4 text-amber-400 shrink-0" />
+                  <p className="text-[11px] font-bold text-amber-300 leading-snug">
+                    לאירוע שויכו {formatMoney(orderItem.paid)}. טיוטה לא מקבלת תשלומים, ולכן בשמירה הסכום יחזור לזכות הלקוח.
+                  </p>
+                </div>
+              )}
             </div>
+
+            {selectedCustomer && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-black/30 border border-zinc-900 rounded-xl">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                    תנאי תשלום לאירוע
+                  </label>
+                  <PaymentTermsSelect
+                    value={orderPaymentTerms}
+                    onChange={setOrderPaymentTerms}
+                    inheritFrom={customerTerms}
+                    disabled={isLocked || saving}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                    מועד לתשלום
+                  </label>
+                  {paymentDueOverride ? (
+                    <div className="flex items-center gap-2">
+                      <DateInput
+                        value={paymentDueOverride}
+                        disabled={isLocked || saving}
+                        onChange={(e) => setPaymentDueOverride(e.target.value)}
+                        className="flex-1 px-4 py-2.5 bg-black border border-zinc-900 rounded-xl text-white text-sm font-semibold"
+                      />
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => setPaymentDueOverride('')}
+                          className="text-[11px] font-bold text-zinc-400 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          חישוב אוטומטי
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-sm font-bold text-zinc-200">
+                        {dueInfo ? formatDate(dueInfo.dueDate) : 'יחושב לפי תאריך האירוע'}
+                      </span>
+                      {dueInfo?.estimated && (
+                        <span className="text-[11px] font-semibold text-zinc-500">משוער — יחושב מתאריך החשבונית כשתוזן</span>
+                      )}
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          disabled={saving || !dueInfo}
+                          onClick={() => dueInfo && setPaymentDueOverride(dueInfo.dueDate)}
+                          className="text-[11px] font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          קבע תאריך ידני
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
             </div>
             )}
           </div>
@@ -1530,6 +1764,34 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
                 </div>
               )}
 
+              {vatRate > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                    מע&quot;מ ({vatRate}%)
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { label: 'המחירים כוללים מע"מ', value: true },
+                      { label: 'מע"מ יתווסף', value: false },
+                    ].map((opt) => (
+                      <button
+                        key={String(opt.value)}
+                        type="button"
+                        disabled={isLocked || saving}
+                        onClick={() => setIncludeVatChoice(opt.value)}
+                        className={`px-3 py-2.5 text-xs font-bold rounded-xl border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          pricesIncludeVat === opt.value
+                            ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                            : 'bg-black/40 text-zinc-400 border-zinc-900 hover:text-zinc-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
                   הנחה כוללת להזמנה (₪)
@@ -1597,6 +1859,47 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
             </div>
             )}
           </div>
+
+          {/* Payments & invoice (saved events only) */}
+          {orderId && customerId && (
+            <div className="bg-zinc-950 border border-zinc-900 rounded-2xl shadow-xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => toggleSection('payments')}
+                className="w-full flex items-center justify-between gap-3 p-6 text-right cursor-pointer"
+              >
+                <h2 className="text-sm font-bold uppercase tracking-wider text-amber-400">תשלומים וחשבונית</h2>
+                <span className="flex items-center gap-2">
+                  {orderItem && orderItem.total > 0 && (
+                    <span className="text-[11px] font-bold text-zinc-400">
+                      {orderItem.remaining > 0 ? (
+                        <>
+                          נותר <Money value={orderItem.remaining} className={orderItem.state === 'overdue' ? 'text-red-400' : ''} />
+                        </>
+                      ) : (
+                        'שולם במלואו'
+                      )}
+                    </span>
+                  )}
+                  {openSections.payments ? <ChevronUp className="h-4 w-4 text-zinc-500" /> : <ChevronDown className="h-4 w-4 text-zinc-500" />}
+                </span>
+              </button>
+              {openSections.payments && (
+                <div className="px-6 pb-6">
+                  <OrderPaymentsPanel
+                    item={orderItem}
+                    loadingLedger={!customerLedger}
+                    isDraft={status === 'Draft'}
+                    customerId={customerId}
+                    liveTotal={clientCharge}
+                    busy={saving}
+                    onRecordPayment={() => openPaymentForOrder(false)}
+                    onInvoice={() => setInvoiceOpen(true)}
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Section 3: Dish Selector */}
           <div className="bg-zinc-950 border border-zinc-900 rounded-2xl shadow-xl overflow-hidden">
@@ -2314,6 +2617,29 @@ export default function OrderBuilder({ orderId }: OrderBuilderProps) {
             </form>
           </div>
         </div>
+      )}
+
+      {customerLedger && (
+        <RecordPaymentModal
+          isOpen={!!paymentModal}
+          ledger={customerLedger}
+          focusOrderId={orderId}
+          onClose={() => setPaymentModal(null)}
+          onSaved={handleOrderPaymentSaved}
+        />
+      )}
+      {orderItem && (
+        <InvoiceModal
+          isOpen={invoiceOpen}
+          items={[orderItem]}
+          showAllocationNumber={businessSettings.taxStatus === 'licensed'}
+          onClose={() => setInvoiceOpen(false)}
+          onSaved={() => {
+            setInvoiceOpen(false)
+            setLedgerVersion((v) => v + 1)
+            router.refresh()
+          }}
+        />
       )}
 
       <CustomerFormModal

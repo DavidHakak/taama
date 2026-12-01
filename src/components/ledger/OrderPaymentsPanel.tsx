@@ -1,0 +1,166 @@
+'use client'
+
+import Link from 'next/link'
+import { BookOpenText, FileText, Loader2, TriangleAlert, Wallet } from 'lucide-react'
+import Money from '@/components/ledger/Money'
+import PaymentStateBadge from '@/components/ledger/PaymentStateBadge'
+import { formatDate } from '@/utils/dates'
+import { formatPaymentTerms, paymentMethodLabel, type LedgerItem } from '@/utils/ledger'
+
+interface OrderPaymentsPanelProps {
+  /** האירוע כפי שהוא בכרטסת (מהמסד), או null כשהכרטסת עוד נטענת / האירוע טיוטה */
+  item: LedgerItem | null
+  loadingLedger: boolean
+  isDraft: boolean
+  customerId: string
+  /** סה"כ לתשלום לפי הטופס, באגורות — כדי להזהיר כשיש שינוי שעוד לא נשמר */
+  liveTotal: number
+  busy: boolean
+  onRecordPayment: () => void
+  onInvoice: () => void
+}
+
+/** מקטע "תשלומים וחשבונית" בעורך האירוע: מה חויב, מה שולם ובאילו תשלומים, ומה נשאר */
+export default function OrderPaymentsPanel({
+  item,
+  loadingLedger,
+  isDraft,
+  customerId,
+  liveTotal,
+  busy,
+  onRecordPayment,
+  onInvoice,
+}: OrderPaymentsPanelProps) {
+  if (isDraft && !item) {
+    return (
+      <p className="text-xs font-semibold text-zinc-500">
+        טיוטה לא נכנסת לכרטסת. כשהאירוע יאושר אפשר יהיה לרשום עליו תשלומים.
+      </p>
+    )
+  }
+
+  if (!item) {
+    return loadingLedger ? (
+      <div className="flex items-center gap-2 text-xs text-zinc-500">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        טוען את מצב התשלום...
+      </div>
+    ) : (
+      <p className="text-xs font-semibold text-zinc-500">לא נמצא מצב תשלום לאירוע. בדוק שהאירוע שמור ומשויך ללקוח.</p>
+    )
+  }
+
+  const unsavedTotal = liveTotal !== item.total
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div>
+          <span className="block text-[11px] font-semibold text-zinc-500">לחיוב</span>
+          <Money value={item.total} className="text-base font-black text-zinc-100" />
+        </div>
+        <div>
+          <span className="block text-[11px] font-semibold text-zinc-500">שולם</span>
+          <Money value={item.paid} className="text-base font-black text-emerald-400" />
+        </div>
+        <div>
+          <span className="block text-[11px] font-semibold text-zinc-500">נותר</span>
+          <Money
+            value={item.remaining}
+            className={`text-base font-black ${item.state === 'overdue' ? 'text-red-400' : 'text-zinc-100'}`}
+          />
+        </div>
+        <div>
+          <span className="block text-[11px] font-semibold text-zinc-500">מועד לתשלום</span>
+          <span className="block text-sm font-bold text-zinc-200">{formatDate(item.due.dueDate)}</span>
+          <span className="block text-[11px] font-semibold text-zinc-500">
+            {item.due.manual ? 'מועד ידני' : formatPaymentTerms(item.due.terms)}
+            {item.due.estimated ? ' · משוער' : ''}
+          </span>
+        </div>
+        <div>
+          <span className="block text-[11px] font-semibold text-zinc-500 mb-1">מצב</span>
+          <PaymentStateBadge item={item} />
+        </div>
+      </div>
+
+      {unsavedTotal && (
+        <p className="flex items-start gap-2 p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl text-[11px] font-semibold text-amber-300">
+          <TriangleAlert className="h-4 w-4 shrink-0" />
+          <span>
+            בטופס יש סכום אחר (<Money value={liveTotal} />) שעוד לא נשמר. הכרטסת תתעדכן בשמירת האירוע.
+          </span>
+        </p>
+      )}
+
+      <div className="space-y-1.5">
+        <span className="block text-[11px] font-semibold text-zinc-500">תשלומים על האירוע</span>
+        {item.payments.length === 0 ? (
+          <p className="text-xs font-semibold text-zinc-600">עדיין לא שויכו תשלומים.</p>
+        ) : (
+          item.payments.map((p) => (
+            <div
+              key={p.paymentId}
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg border border-zinc-900 bg-black/40 text-xs"
+            >
+              <span className="font-bold text-zinc-200">{formatDate(p.paymentDate)}</span>
+              <span className="font-semibold text-zinc-400">
+                {paymentMethodLabel(p.method)}
+                {p.reference ? ` · ${p.reference}` : ''}
+              </span>
+              <span className="font-semibold text-zinc-400 mr-auto">
+                <Money value={p.amount} className="text-emerald-400 font-bold" />
+                {p.amount !== p.paymentAmount && (
+                  <>
+                    {' '}
+                    מתוך <Money value={p.paymentAmount} />
+                  </>
+                )}
+              </span>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-zinc-400 ml-auto">
+          {item.order.invoice_number ? (
+            <>
+              חשבונית <span className="font-mono text-zinc-200">{item.order.invoice_number}</span>
+              {item.order.invoice_date ? ` מ-${formatDate(item.order.invoice_date)}` : ''}
+            </>
+          ) : (
+            'עוד לא הוזנה חשבונית'
+          )}
+        </span>
+        {item.remaining > 0 && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onRecordPayment}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+          >
+            <Wallet className="h-4 w-4" />
+            רשום תשלום
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onInvoice}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-zinc-950 border border-zinc-900 hover:border-zinc-800 text-zinc-300 hover:text-white transition-all cursor-pointer disabled:opacity-50"
+        >
+          <FileText className="h-4 w-4" />
+          {item.order.invoice_number ? 'עדכן חשבונית' : 'הזן חשבונית'}
+        </button>
+        <Link
+          href={`/customers/${customerId}`}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-zinc-950 border border-zinc-900 hover:border-zinc-800 text-zinc-300 hover:text-white transition-all"
+        >
+          <BookOpenText className="h-4 w-4" />
+          לכרטסת הלקוח
+        </Link>
+      </div>
+    </div>
+  )
+}
