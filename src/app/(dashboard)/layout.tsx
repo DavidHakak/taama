@@ -29,12 +29,14 @@ import {
   ListTodo,
   Megaphone,
   UserCog,
+  Loader2,
   HandCoins,
   ReceiptText,
   Settings2,
   type LucideIcon,
 } from 'lucide-react'
 import React from 'react'
+import { markAppInstalled, useInstallApp } from '@/hooks/useInstallApp'
 
 interface NavItem {
   name: string
@@ -129,9 +131,9 @@ export default function DashboardLayout({
   const [email, setEmail] = useState<string | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
-  const [showInstallBtn, setShowInstallBtn] = useState(false)
-  const [isIOS, setIsIOS] = useState(false)
+  // The same install state as the shop: hidden inside the app, once Chrome
+  // stops offering it, and on iOS once we know this staff member has it.
+  const { canInstall, isIOS, installing, promptInstall } = useInstallApp()
   const [showIOSInstruction, setShowIOSInstruction] = useState(false)
 
   // Accordion open states (all closed by default)
@@ -167,55 +169,31 @@ export default function DashboardLayout({
         if (profile) {
           setIsAdmin(profile.is_admin)
         }
+
+        // Safari can't see the home-screen app, but the account can: if this
+        // staff member opened the installed app anywhere, stop offering it.
+        const { data: installs } = await supabase
+          .from('app_installs')
+          .select('device_id')
+          .eq('user_id', user.id)
+          .limit(1)
+        if (installs && installs.length > 0) markAppInstalled()
       }
     }
     getSession()
   }, [supabase])
-
-  useEffect(() => {
-    const userAgent = typeof window !== 'undefined' ? window.navigator.userAgent.toLowerCase() : ''
-    const ios = /iphone|ipad|ipod/.test(userAgent)
-    setIsIOS(ios)
-
-    const isStandalone = typeof window !== 'undefined'
-      ? (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone)
-      : false
-
-    if (isStandalone) {
-      setShowInstallBtn(false)
-      return
-    }
-
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault()
-      setDeferredPrompt(e)
-      setShowInstallBtn(true)
-    }
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-
-    if (ios && !isStandalone) {
-      setShowInstallBtn(true)
-    }
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    }
-  }, [])
 
   const handleInstallClick = async () => {
     if (isIOS) {
       setShowIOSInstruction(true)
       return
     }
+    await promptInstall()
+  }
 
-    if (!deferredPrompt) return
-
-    deferredPrompt.prompt()
-    const { outcome } = await deferredPrompt.userChoice
-    console.log(`User response to the install prompt: ${outcome}`)
-    setDeferredPrompt(null)
-    setShowInstallBtn(false)
+  const confirmInstalled = () => {
+    markAppInstalled()
+    setShowIOSInstruction(false)
   }
 
   const handleSignOut = async () => {
@@ -312,13 +290,14 @@ export default function DashboardLayout({
           </Link>
         </nav>
 
-        {showInstallBtn && (
+        {canInstall && (
           <div className="p-4 border-t border-zinc-900/50 bg-zinc-950/20">
             <button
               onClick={handleInstallClick}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-amber-600 hover:text-amber-700 bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/20 hover:border-amber-500/40 transition-all cursor-pointer shadow-sm shadow-amber-500/5"
+              disabled={installing}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-amber-600 hover:text-amber-700 bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/20 hover:border-amber-500/40 transition-all cursor-pointer shadow-sm shadow-amber-500/5 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <Smartphone className="h-4 w-4" />
+              {installing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Smartphone className="h-4 w-4" />}
               הורד כאפליקציה לנייד
             </button>
           </div>
@@ -394,13 +373,14 @@ export default function DashboardLayout({
             </Link>
           </nav>
 
-          {showInstallBtn && (
+          {canInstall && (
             <div className="p-6 pb-2 border-t border-zinc-900 bg-zinc-950/20">
               <button
                 onClick={handleInstallClick}
-                className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-amber-600 bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/20 transition-all cursor-pointer"
+                disabled={installing}
+                className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-amber-600 bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/20 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <Smartphone className="h-5 w-5" />
+                {installing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Smartphone className="h-5 w-5" />}
                 הורד כאפליקציה לנייד
               </button>
             </div>
@@ -475,6 +455,12 @@ export default function DashboardLayout({
               className="w-full mt-6 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer"
             >
               הבנתי, תודה
+            </button>
+            <button
+              onClick={confirmInstalled}
+              className="w-full mt-2 py-1 text-[11px] font-semibold text-zinc-500 underline underline-offset-4 hover:text-zinc-300 transition-colors cursor-pointer"
+            >
+              כבר התקנתי את האפליקציה
             </button>
           </div>
         </div>
