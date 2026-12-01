@@ -19,27 +19,14 @@ import {
   BookOpen,
 } from 'lucide-react'
 
-interface Ingredient {
-  id: string
-  name: string
-  unit: string
-  cost_per_unit: number
-}
-
-interface DishIngredient {
-  quantity: number
-  ingredients: Ingredient
-}
-
 interface Dish {
   id: string
   name: string
   category: string
-  dish_ingredients: DishIngredient[]
 }
 
 interface OrderDish {
-  dishes: Dish
+  dishes: Dish | null
 }
 
 interface Order {
@@ -60,100 +47,120 @@ interface Order {
   order_dishes: OrderDish[]
 }
 
+interface DashboardData {
+  orders: Order[]
+  /** Ingredient cost worked out from the recipes, only for orders with no actual cost recorded. */
+  recipeCosts: Record<string, number>
+  totalIngredients: number
+  totalDishes: number
+}
+
+// The last numbers shown, kept while the app stays open: coming back to the
+// dashboard shows them at once and swaps in fresh ones when they arrive.
+let lastData: DashboardData | null = null
+
+async function loadDashboardData(supabase: ReturnType<typeof createClient>): Promise<DashboardData> {
+  // The database is far away, so every request costs a long round trip: send them all at once.
+  const [ordersRes, recipesRes, dishesRes, ingredientsRes] = await Promise.all([
+    supabase
+      .from('orders')
+      .select(`
+        id,
+        client_name,
+        event_date,
+        status,
+        portions,
+        quote_base_price,
+        quote_starters_extra,
+        quote_portion_discount,
+        quote_global_discount,
+        quote_delivery_type,
+        quote_delivery_price,
+        actual_cost,
+        vat_rate,
+        prices_include_vat,
+        order_dishes ( dishes ( id, name, category ) )
+      `)
+      .order('event_date', { ascending: true }),
+    // Full recipes are heavy and only matter where there's no actual cost to show instead.
+    supabase
+      .from('orders')
+      .select(`
+        id,
+        portions,
+        order_dishes (
+          dishes (
+            id,
+            name,
+            category,
+            dish_ingredients (
+              quantity,
+              ingredients ( id, name, unit, cost_per_unit )
+            ),
+            ${DISH_COMPONENTS_SELECT}
+          )
+        )
+      `)
+      .is('actual_cost', null),
+    supabase.from('dishes').select('*', { count: 'exact', head: true }),
+    supabase.from('ingredients').select('id, name, unit, cost_per_unit', { count: 'exact' }),
+  ])
+
+  const failed = [ordersRes, recipesRes, dishesRes, ingredientsRes].find((res) => res.error)
+  if (failed?.error) throw failed.error
+
+  const catalog = ingredientsRes.data || []
+  const recipeCosts: Record<string, number> = {}
+  const recipeOrders = (recipesRes.data || []) as unknown as { id: string; portions: number | null; order_dishes: unknown[] }[]
+  for (const order of recipeOrders) {
+    recipeCosts[order.id] = aggregateOrderIngredients(order.order_dishes, order.portions || 10, catalog).grandTotal
+  }
+
+  return {
+    orders: (ordersRes.data as unknown as Order[]) || [],
+    recipeCosts,
+    totalIngredients: ingredientsRes.count ?? catalog.length,
+    totalDishes: dishesRes.count || 0,
+  }
+}
+
 export default function DashboardPage() {
   const supabase = createClient()
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState<DashboardData | null>(lastData)
   const [error, setError] = useState<string | null>(null)
-  
-  const [orders, setOrders] = useState<Order[]>([])
-  const [ingredientsCatalog, setIngredientsCatalog] = useState<any[]>([])
-  const [totalIngredients, setTotalIngredients] = useState(0)
-  const [totalDishes, setTotalDishes] = useState(0)
   const [dishTab, setDishTab] = useState<'mains' | 'others'>('mains')
 
+  const loading = !data
+  const { orders, recipeCosts, totalIngredients, totalDishes } = data ?? {
+    orders: [],
+    recipeCosts: {},
+    totalIngredients: 0,
+    totalDishes: 0,
+  }
+
   useEffect(() => {
-    async function fetchData() {
-      try {
-        setLoading(true)
-        
-        // Fetch orders with all nested dish and ingredient data
-        const { data: ordersData, error: ordersError } = await supabase
-          .from('orders')
-          .select(`
-            id,
-            client_name,
-            event_date,
-            status,
-            portions,
-            quote_base_price,
-            quote_starters_extra,
-            quote_portion_discount,
-            quote_global_discount,
-            quote_delivery_type,
-            quote_delivery_price,
-            actual_cost,
-            vat_rate,
-            prices_include_vat,
-            order_dishes (
-              dishes (
-                id,
-                name,
-                category,
-                dish_ingredients (
-                  quantity,
-                  ingredients (
-                    id,
-                    name,
-                    unit,
-                    cost_per_unit
-                  )
-                ),
-                ${DISH_COMPONENTS_SELECT}
-              )
-            )
-          `)
-          .order('event_date', { ascending: true })
-
-        if (ordersError) throw ordersError
-
-        // Fetch counts for other stats
-        const { count: ingredientCount } = await supabase
-          .from('ingredients')
-          .select('*', { count: 'exact', head: true })
-
-        const { count: dishCount } = await supabase
-          .from('dishes')
-          .select('*', { count: 'exact', head: true })
-
-        // Fetch ingredients catalog
-        const { data: ingData, error: ingError } = await supabase
-          .from('ingredients')
-          .select('id, name, unit, cost_per_unit')
-
-        if (ingError) throw ingError
-        setIngredientsCatalog(ingData || [])
-
-        setOrders(ordersData as unknown as Order[] || [])
-        setTotalIngredients(ingredientCount || 0)
-        setTotalDishes(dishCount || 0)
-      } catch (err: unknown) {
+    let active = true
+    loadDashboardData(supabase)
+      .then((fresh) => {
+        lastData = fresh
+        if (active) {
+          setData(fresh)
+          setError(null)
+        }
+      })
+      .catch((err: unknown) => {
         console.error('Error loading dashboard data:', err)
-        setError(err instanceof Error ? err.message : 'שגיאה בחיבור למסד הנתונים')
-      } finally {
-        setLoading(false)
-      }
+        if (active) setError(err instanceof Error ? err.message : 'שגיאה בחיבור למסד הנתונים')
+      })
+    return () => {
+      active = false
     }
-
-    fetchData()
   }, [supabase])
 
-  // Helpers to calculate costing
+  // The actual cost when one was recorded, otherwise the cost of the recipes' ingredients
   const calculateOrderCost = (order: Order) => {
-    return aggregateOrderIngredients(
-      order.order_dishes,
-      order.portions || 10,
-      ingredientsCatalog
-    ).grandTotal
+    if (order.actual_cost !== null && order.actual_cost !== undefined) return Number(order.actual_cost)
+    return recipeCosts[order.id] ?? 0
   }
 
   const calculateOrderRevenue = (order: Order) => {
@@ -177,10 +184,7 @@ export default function DashboardPage() {
 
   // Analytics Calculations (Include Confirmed, Completed, and Paid orders)
   const completedOrders = orders.filter((o) => o.status === 'Completed' || o.status === 'Paid' || o.status === 'Confirmed')
-  const totalCostCompleted = completedOrders.reduce((sum, o) => {
-    const actCost = o.actual_cost !== null && o.actual_cost !== undefined ? Number(o.actual_cost) : null
-    return sum + (actCost !== null ? actCost : calculateOrderCost(o))
-  }, 0)
+  const totalCostCompleted = completedOrders.reduce((sum, o) => sum + calculateOrderCost(o), 0)
   const totalRevenueCompleted = completedOrders.reduce((sum, o) => sum + calculateOrderRevenue(o), 0)
   const totalProfitCompleted = totalRevenueCompleted - totalCostCompleted
 
@@ -255,8 +259,7 @@ export default function DashboardPage() {
       const key = `${year}-${month}`
 
       const rev = calculateOrderRevenue(order)
-      const actCost = order.actual_cost !== null && order.actual_cost !== undefined ? Number(order.actual_cost) : null
-      const cost = actCost !== null ? actCost : calculateOrderCost(order)
+      const cost = calculateOrderCost(order)
 
       if (monthlyMap[key]) {
         monthlyMap[key].revenue += rev
@@ -311,15 +314,7 @@ export default function DashboardPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh]" dir="rtl">
-        <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
-        <p className="text-zinc-400 text-sm font-medium font-sans">טוען נתוני לוח בקרה...</p>
-      </div>
-    )
-  }
-
+  // The error comes first: with no data yet, the spinner would otherwise never stop
   if (error) {
     return (
       <div className="p-6 bg-red-500/10 border border-red-500/20 text-red-400 rounded-2xl flex items-center gap-3" dir="rtl">
@@ -331,6 +326,15 @@ export default function DashboardPage() {
             הערה: ודא שהרצת את סקריפט ה-SQL ב-Supabase ליצירת הטבלאות.
           </p>
         </div>
+      </div>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh]" dir="rtl">
+        <Loader2 className="h-10 w-10 text-amber-500 animate-spin mb-4" />
+        <p className="text-zinc-400 text-sm font-medium font-sans">טוען נתוני לוח בקרה...</p>
       </div>
     )
   }
@@ -572,9 +576,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               upcomingOrders.map((order) => {
-                const orderCost = calculateOrderCost(order)
-                const actCost = order.actual_cost !== null && order.actual_cost !== undefined ? Number(order.actual_cost) : null
-                const orderCostToUse = actCost !== null ? actCost : orderCost
+                const orderCostToUse = calculateOrderCost(order)
                 return (
                   <div
                     key={order.id}
