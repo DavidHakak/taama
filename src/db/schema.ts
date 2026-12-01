@@ -57,6 +57,10 @@ export const customers = pgTable('customers', {
   // שיוך: קייטרינג, חנות שבת או שניהם (לפחות אחד, נאכף במסד)
   is_catering: boolean('is_catering').notNull().default(false),
   is_shabbat: boolean('is_shabbat').notNull().default(false),
+  // תנאי התשלום של הלקוח: 'immediate' | 'eom' | 'eom+N' | 'net+N' (src/utils/ledger.ts)
+  payment_terms: text('payment_terms').notNull().default('immediate'),
+  credit_limit: numeric('credit_limit', { precision: 12, scale: 2 }), // ריק = ללא מסגרת אשראי
+  billing_notes: text('billing_notes'),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
@@ -79,6 +83,61 @@ export const orders = pgTable('orders', {
   actual_cost: numeric('actual_cost', { precision: 10, scale: 2 }),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   user_id: uuid('user_id'),
+  // כרטסת: ריק = תנאי התשלום של הלקוח; מועד ידני גובר על כל חישוב
+  payment_terms: text('payment_terms'),
+  payment_due_date: date('payment_due_date'),
+  // מסמך החיוב. תאריך החשבונית הוא הבסיס למועד התשלום כשהוא קיים
+  invoice_number: text('invoice_number'),
+  invoice_date: date('invoice_date'),
+  invoice_allocation_number: text('invoice_allocation_number'), // מספר הקצאה, לעוסק מורשה
+  // תמונת מצב של המע"מ ביום יצירת האירוע (0 לעוסק פטור)
+  vat_rate: numeric('vat_rate', { precision: 5, scale: 2 }).notNull().default('0'),
+  prices_include_vat: boolean('prices_include_vat').notNull().default(true),
+  // סה"כ לתשלום לקוח, מחושב במסד — מקביל ל-orderChargeTotal ב-src/utils/ledger.ts
+  client_total: numeric('client_total', { precision: 12, scale: 2 }).generatedAlwaysAs(
+    sql`round(((coalesce(quote_base_price, 0) + coalesce(quote_starters_extra, 0) - coalesce(quote_portion_discount, 0)) * coalesce(portions, 0) - coalesce(quote_global_discount, 0) + case when quote_delivery_type = 'delivery' then coalesce(quote_delivery_price, 0) else 0 end) * case when prices_include_vat then 1 else 1 + vat_rate / 100 end, 2)`
+  ),
+})
+
+// תשלום שהתקבל מלקוח קייטרינג. החלוקה שלו לאירועים ב-payment_allocations, ומה שלא
+// שויך הוא זכות לקוח. נכתב דרך save_customer_payment (src/db/migrate_customer_ledger.ts)
+export const customerPayments = pgTable('customer_payments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  customer_id: uuid('customer_id')
+    .references(() => customers.id, { onDelete: 'restrict' })
+    .notNull(),
+  payment_date: date('payment_date').notNull(),
+  amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+  // 'bank_transfer' | 'cash' | 'credit_card' | 'check' | 'bit' | 'paybox' | 'other' | 'legacy'
+  method: text('method').notNull(),
+  reference: text('reference'), // אסמכתא / מספר אישור / מספר צ'ק
+  installments: integer('installments'), // מספר תשלומים באשראי
+  check_due_date: date('check_due_date'),
+  receipt_number: text('receipt_number'),
+  notes: text('notes'),
+  created_by: uuid('created_by'),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+// כמה מכל תשלום הולך לכל אירוע. מחיקת אירוע מחזירה את הסכום לזכות הלקוח
+export const paymentAllocations = pgTable('payment_allocations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  payment_id: uuid('payment_id')
+    .references(() => customerPayments.id, { onDelete: 'cascade' })
+    .notNull(),
+  order_id: uuid('order_id')
+    .references(() => orders.id, { onDelete: 'cascade' })
+    .notNull(),
+  amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+// הגדרות העסק לחיוב ולמסמכים: סטטוס עוסק, מע"מ, פרטים לדף החשבון (קריאה למאושרים, כתיבה למנהל)
+export const businessSettings = pgTable('business_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull().default(''),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
 export const orderDishes = pgTable('order_dishes', {
